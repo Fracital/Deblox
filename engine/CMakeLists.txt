@@ -13,6 +13,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(DEBLOX_TARGET "linux-x64" CACHE STRING "Target triple preset: linux-x64, windows-x64, macos-x64, macos-arm64, wasm32")
 option(DEBLOX_USE_LUAU_UPSTREAM "Link upstream Luau C++ compiler and VM via luau_bridge.cpp (OFF uses pure-C luau_vm.c)" ON)
 option(DEBLOX_BUILD_RCC "Build the standalone deblox-rcc executable" ON)
+option(DEBLOX_BUILD_NATIVE "Build the standalone deblox-native pure-C11 web renderer executable" ON)
 
 set(DEBLOX_ENGINE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 set(DEBLOX_LUAU_DIR "${DEBLOX_ENGINE_DIR}/src/luau_upstream")
@@ -144,5 +145,29 @@ if(DEBLOX_BUILD_RCC)
     endif()
     if(DEBLOX_IS_WASM)
         set_target_properties(deblox-rcc PROPERTIES SUFFIX ".js")
+    endif()
+endif()
+
+if(DEBLOX_BUILD_NATIVE)
+    add_executable(deblox-native
+        "${DEBLOX_ENGINE_DIR}/src/web_renderer/deblox_html.c"
+        "${DEBLOX_ENGINE_DIR}/src/web_renderer/deblox_native_main.c"
+    )
+    target_include_directories(deblox-native PRIVATE
+        "${DEBLOX_ENGINE_DIR}/src/web_renderer"
+    )
+    target_compile_definitions(deblox-native PRIVATE
+        DEBLOX_TARGET_NAME="${DEBLOX_TARGET_LABEL}"
+    )
+    if(MSVC)
+        target_compile_options(deblox-native PRIVATE /W4 /WX)
+    else()
+        target_compile_options(deblox-native PRIVATE -Wall -Wextra -Werror -Wstrict-prototypes -Wno-unused-parameter)
+    endif()
+    if(NOT MSVC AND NOT WIN32)
+        target_link_libraries(deblox-native PRIVATE m)
+    endif()
+    if(DEBLOX_IS_WASM)
+        set_target_properties(deblox-native PROPERTIES SUFFIX ".js")
     endif()
 endif()

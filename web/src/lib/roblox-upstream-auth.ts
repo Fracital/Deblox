@@ -3,6 +3,7 @@
 // honestly and supports .ROBLOSECURITY session token verification.
 
 import { getDebloxConfig, resolveWispRelayUrl } from './deblox-config';
+import { wispFetch } from './wisp-fetch';
 
 export const UPSTREAM_SESSION_STORAGE_KEY = 'deblox.roblox.session';
 export const UPSTREAM_COOKIE_SESSION_KEY = 'deblox.roblox.cookie';
@@ -249,7 +250,8 @@ export async function loginWithRobloxCredentials(
     return { ok: false, error: 'Enter your Roblox username/email and password.' };
   }
 
-  const fetchFn = input.fetchImpl ?? fetch;
+  const defaultFetch: typeof fetch = typeof window !== 'undefined' ? (wispFetch as typeof fetch) : fetch;
+  const fetchFn = input.fetchImpl ?? defaultFetch;
   const relayUrl = resolveWispRelayUrl();
   const ctype = input.ctype ?? inferCredentialType(cvalue);
 
@@ -345,7 +347,8 @@ export async function loginWithRobloSecurity(
     return { ok: false, error: normalized.error };
   }
 
-  const fetchFn = options.fetchImpl ?? fetch;
+  const defaultFetch: typeof fetch = typeof window !== 'undefined' ? (wispFetch as typeof fetch) : fetch;
+  const fetchFn = options.fetchImpl ?? defaultFetch;
   const relayUrl = resolveWispRelayUrl();
 
   let res: Response;

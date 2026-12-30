@@ -1558,7 +1558,7 @@ void main() {
     // studs.png is a 2x2 stud tile (128x128 from studs.dds) -> 0.5 UV per stud in part-local XZ
     float s = texture(uStudTex, vStudUv).r;
     float modFactor = mix(0.68, 1.32, s);
-    float fade = 1.0 - smoothstep(140.0, 260.0, dist);
+    float fade = 1.0 - smoothstep(240.0, 480.0, dist);
     col *= mix(1.0, modFactor, fade);
   }
   if (vLocalNorm.y > 0.7 && uTopDecal == 1) {
@@ -6863,8 +6863,15 @@ export function createStudioWebGLViewport(
       const matId = resolveMaterialId(p);
       const shapeCode = resolvePartShapeCode(p);
       const rawTopSurface = (p.topSurface || '').trim().toLowerCase();
-      const topSurfaceAllowsStuds =
-        rawTopSurface === '' ? (matId === 0 || isBaseplate) : rawTopSurface === 'studs';
+      const topSurfaceAllowsStuds = isBaseplate
+        ? rawTopSurface === '' ||
+          rawTopSurface === 'studs' ||
+          rawTopSurface === '3' ||
+          rawTopSurface === 'smooth' ||
+          rawTopSurface === '0'
+        : rawTopSurface === ''
+          ? matId === 0
+          : rawTopSurface === 'studs' || rawTopSurface === '3';
       const wantStuds =
         !custom?.mesh &&
         !isSpawn &&

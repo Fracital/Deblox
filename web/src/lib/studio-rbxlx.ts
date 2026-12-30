@@ -4320,6 +4320,115 @@ function setParsedProp(item: ParsedRbxlxItem, key: string, value: unknown): void
  * Color3uint8, Material/Face tokens, ProtectedString CDATA scripts,
  * Content URLs, and Part0/Part1 <Ref> references without DOMParser.
  */
+export function buildDefaultBaseplateRbxlx(): string {
+  return [
+    '<roblox version="4">',
+    '  <Item class="Workspace" referent="RBX_WS">',
+    '    <Properties><string name="Name">Workspace</string></Properties>',
+    '    <Item class="Part" referent="RBX_BASEPLATE">',
+    '      <Properties>',
+    '        <string name="Name">Baseplate</string>',
+    '        <bool name="Anchored">true</bool>',
+    '        <bool name="Locked">true</bool>',
+    '        <token name="Material">256</token>',
+    '        <token name="TopSurface">3</token>',
+    '        <token name="BottomSurface">0</token>',
+    '        <Color3uint8 name="Color3uint8">4284702562</Color3uint8>',
+    '        <Vector3 name="size"><X>512</X><Y>16</Y><Z>512</Z></Vector3>',
+    '        <CoordinateFrame name="CFrame"><X>0</X><Y>-8</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>',
+    '      </Properties>',
+    '    </Item>',
+    '    <Item class="SpawnLocation" referent="RBX_SPAWN">',
+    '      <Properties>',
+    '        <string name="Name">SpawnLocation</string>',
+    '        <bool name="Anchored">true</bool>',
+    '        <token name="Material">256</token>',
+    '        <token name="TopSurface">0</token>',
+    '        <Color3uint8 name="Color3uint8">4288914085</Color3uint8>',
+    '        <Vector3 name="size"><X>12</X><Y>1</Y><Z>12</Z></Vector3>',
+    '        <CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>',
+    '      </Properties>',
+    '    </Item>',
+    '  </Item>',
+    '  <Item class="Lighting" referent="RBX_LIGHTING">',
+    '    <Properties><string name="Name">Lighting</string></Properties>',
+    '    <Item class="Sky" referent="RBX_SKY">',
+    '      <Properties><string name="Name">Sky</string></Properties>',
+    '    </Item>',
+    '  </Item>',
+    '</roblox>',
+  ].join('\n');
+}
+
+export function buildDefaultBaseplateXml(): string {
+  return [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<roblox version="4">',
+    '  <Item class="Workspace" referent="RBX0">',
+    '    <Properties>',
+    '      <string name="Name">Workspace</string>',
+    '    </Properties>',
+    '    <Item class="Part" referent="RBX1">',
+    '      <Properties>',
+    '        <string name="Name">Baseplate</string>',
+    '        <bool name="Anchored">true</bool>',
+    '        <bool name="CanCollide">true</bool>',
+    '        <bool name="Locked">true</bool>',
+    '        <CoordinateFrame name="CFrame">',
+    '          <X>0</X><Y>-8</Y><Z>0</Z>',
+    '          <R00>1</R00><R01>0</R01><R02>0</R02>',
+    '          <R10>0</R10><R11>1</R11><R12>0</R12>',
+    '          <R20>0</R20><R21>0</R21><R22>1</R22>',
+    '        </CoordinateFrame>',
+    '        <Vector3 name="size"><X>512</X><Y>16</Y><Z>512</Z></Vector3>',
+    '        <Color3uint8 name="Color3uint8">4288914085</Color3uint8>',
+    '        <token name="Material">256</token>',
+    '        <token name="TopSurface">3</token>',
+    '        <token name="BottomSurface">0</token>',
+    '      </Properties>',
+    '    </Item>',
+    '    <Item class="SpawnLocation" referent="RBX2">',
+    '      <Properties>',
+    '        <string name="Name">SpawnLocation</string>',
+    '        <bool name="Anchored">true</bool>',
+    '        <bool name="CanCollide">true</bool>',
+    '        <CoordinateFrame name="CFrame">',
+    '          <X>0</X><Y>0.5</Y><Z>0</Z>',
+    '          <R00>1</R00><R01>0</R01><R02>0</R02>',
+    '          <R10>0</R10><R11>1</R11><R12>0</R12>',
+    '          <R20>0</R20><R21>0</R21><R22>1</R22>',
+    '        </CoordinateFrame>',
+    '        <Vector3 name="size"><X>12</X><Y>1</Y><Z>12</Z></Vector3>',
+    '        <Color3uint8 name="Color3uint8">4288914085</Color3uint8>',
+    '        <token name="Material">256</token>',
+    '        <token name="TopSurface">0</token>',
+    '        <token name="BottomSurface">0</token>',
+    '      </Properties>',
+    '    </Item>',
+    '  </Item>',
+    '  <Item class="Lighting" referent="RBX3">',
+    '    <Properties>',
+    '      <string name="Name">Lighting</string>',
+    '    </Properties>',
+    '    <Item class="Sky" referent="RBX4">',
+    '      <Properties>',
+    '        <string name="Name">Sky</string>',
+    '      </Properties>',
+    '    </Item>',
+    '  </Item>',
+    '</roblox>',
+  ].join('\n');
+}
+
+export function isHtmlFallbackText(text: string): boolean {
+  const head = text.slice(0, 512).trimStart().toLowerCase();
+  return head.startsWith('<!doctype html') || head.startsWith('<html');
+}
+
+export function createDefaultBaseplatePlace(): ParsedRbxlxPlace {
+  return parseRbxlxToPlace(buildDefaultBaseplateXml());
+}
+
 export function parseRbxlxToPlace(xml: string): ParsedRbxlxPlace {
   const items: ParsedRbxlxItem[] = [];
   const roots: ParsedRbxlxItem[] = [];
@@ -4331,6 +4440,15 @@ export function parseRbxlxToPlace(xml: string): ParsedRbxlxPlace {
 
   if (typeof xml !== 'string' || !xml.trim()) {
     return { items, roots, scriptSources, serviceMap, referentMap, meta, sharedStrings };
+  }
+
+  if (isHtmlFallbackText(xml)) {
+    return createDefaultBaseplatePlace();
+  }
+
+  // Static hosts (e.g. Cloudflare Pages) may serve an HTML fallback for missing .rbxlx routes.
+  if (/^\s*(?:<!doctype\s+html|<html\b)/i.test(xml)) {
+    return parseRbxlxToPlace(buildDefaultBaseplateRbxlx());
   }
 
   const docRoots = parseXmlDocument(xml);

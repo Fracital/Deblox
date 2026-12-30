@@ -2,6 +2,7 @@ JOBS ?= 3
 BUILD_ROOT := build
 RELEASE_DIR := $(BUILD_ROOT)/release
 RELEASE_BIN := $(RELEASE_DIR)/deblox-rcc
+NATIVE_BIN := $(RELEASE_DIR)/deblox-native
 
 CMAKE ?= cmake
 GENERATOR ?= Ninja
@@ -11,8 +12,8 @@ CMAKE_FLAGS ?= -DCMAKE_BUILD_TYPE=Release
 
 help:
 	@echo "Deblox engine build targets:"
-	@echo "  build-engine       Build standalone libdeblox-engine.a and $(RELEASE_BIN)"
-	@echo "  test-engine        Run $(RELEASE_BIN) --self-test"
+	@echo "  build-engine       Build standalone libdeblox-engine.a, $(RELEASE_BIN), and $(NATIVE_BIN)"
+	@echo "  test-engine        Run $(RELEASE_BIN) --self-test and $(NATIVE_BIN) --self-test"
 	@echo "  cross-windows-x64  Cross-compile for windows-x64 (requires zig or mingw-w64)"
 	@echo "  cross-macos-x64    Cross-compile for macos-x64 (requires zig)"
 	@echo "  cross-macos-arm64  Cross-compile for macos-arm64 (requires zig)"
@@ -23,9 +24,11 @@ build-engine:
 	$(CMAKE) -S engine -B $(RELEASE_DIR) -G $(GENERATOR) $(CMAKE_FLAGS) -DDEBLOX_TARGET=linux-x64
 	$(CMAKE) --build $(RELEASE_DIR) -j$(JOBS)
 	@echo "Built: $(RELEASE_BIN)"
+	@echo "Built: $(NATIVE_BIN)"
 
 test-engine: build-engine
 	./$(RELEASE_BIN) --self-test
+	./$(NATIVE_BIN) --self-test
 
 cross-windows-x64:
 	@command -v zig >/dev/null 2>&1 || (echo "error: zig not found" && exit 1)

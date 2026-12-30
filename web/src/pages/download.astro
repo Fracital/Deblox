@@ -252,6 +252,29 @@ import Shell from '../layouts/Shell.astro';
 
     <div id="dl-proto-status" class="rbx-dl-proto-status" role="status" aria-live="polite" hidden></div>
 
+    <section class="rbx-panel rbx-dl-section" aria-label="One-line native installer">
+      <div class="rbx-dl-section-head">
+        <h2 class="rbx-dl-section-title">One-line native installer</h2>
+        <span class="rbx-dl-section-sub">Linux &amp; macOS (x86_64 / arm64)</span>
+      </div>
+      <p class="rbx-dl-card-desc">
+        Clone, build, self-test, and install <code>deblox-rcc</code>, <code>deblox-native</code> (if built), and the <code>deblox</code> wrapper into <code>$HOME/.local/bin</code> with one POSIX shell command.
+      </p>
+      <div class="rbx-dl-cmd-wrap">
+        <code id="dl-cmd-install" class="rbx-dl-cmd">curl -fsSL https://deblox.pages.dev/install.sh | sh</code>
+        <button type="button" class="rbx-btn rbx-btn-sm rbx-dl-copy-btn" data-copy-target="dl-cmd-install">Copy</button>
+      </div>
+      <ul class="rbx-dl-list">
+        <li><code>--dry-run</code>: preview actions without cloning, building, or installing.</li>
+        <li><code>--prefix &lt;dir&gt;</code>: override the install prefix (default <code>$HOME/.local</code>).</li>
+        <li><code>--no-build</code>: skip building and self-tests to install existing build artifacts.</li>
+      </ul>
+      <div class="rbx-dl-card-actions">
+        <a href="https://deblox.pages.dev/install.sh" target="_blank" rel="noopener noreferrer" class="rbx-btn rbx-btn-primary rbx-btn-sm">View install.sh</a>
+        <a href="https://github.com/Fracital/Deblox" target="_blank" rel="noopener noreferrer" class="rbx-btn rbx-btn-sm">GitHub Repository</a>
+      </div>
+    </section>
+
     <section class="rbx-panel rbx-dl-section">
       <div class="rbx-dl-section-head">
         <h2 class="rbx-dl-section-title">Studio &amp; Client Launch Matrix</h2>

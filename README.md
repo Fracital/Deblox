@@ -64,6 +64,27 @@ Switch at runtime via URL parameters (for example `?backend=https://fracit.al` o
 `?backend=serverless&wisp=wss://relay.example.com/`), `window.__DEBLOX_CONFIG__`,
 or `window.setDebloxConfig(...)` (persisted to `localStorage['deblox.config']`).
 
+## One-line native installer
+
+Install `deblox-rcc`, `deblox-native` (when built), and the `deblox` wrapper
+on Linux or macOS (`x86_64` / `arm64`) with a single command:
+
+```bash
+curl -fsSL https://deblox.pages.dev/install.sh | sh
+```
+
+Useful flags:
+
+- `--dry-run`: preview actions without cloning, building, or installing.
+- `--prefix <dir>`: install prefix (default `$HOME/.local`).
+- `--src <dir>`: source checkout directory (default `$HOME/.local/share/deblox/src`).
+- `--no-build`: skip building and self-tests (install existing artifacts).
+
+Links:
+
+- Installer script: <https://deblox.pages.dev/install.sh>
+- Repository: <https://github.com/Fracital/Deblox>
+
 ## Quick Start
 
 Use `bun` and `node` for web tasks (this repository does not use `npm` or `npx`).

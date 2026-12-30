@@ -6,7 +6,8 @@
  *  - src/apps/rcc_rooms.c       (/rcc/rooms*, /rcc/places*)
  */
 
-import { resolveApiUrl } from './deblox-config';
+import { getDebloxConfig, resolveApiUrl } from './deblox-config';
+import { handleServerlessRobloxApi } from './roblox-serverless-api';
 
 export class ApiError extends Error {
   status: number;
@@ -32,11 +33,17 @@ export async function apiFetch<T>(
     headers.set('Accept', 'application/json');
   }
 
-  const res = await fetch(resolveApiUrl(path), {
-    credentials: 'include',
-    ...init,
-    headers,
-  });
+  let res: Response | null = null;
+  if (getDebloxConfig().mode === 'serverless') {
+    res = await handleServerlessRobloxApi(path, init);
+  }
+  if (!res) {
+    res = await fetch(resolveApiUrl(path), {
+      credentials: 'include',
+      ...init,
+      headers,
+    });
+  }
 
   const text = await res.text();
   let parsed: unknown = null;

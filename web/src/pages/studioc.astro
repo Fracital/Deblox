@@ -1,8 +1,8 @@
 ---
-// /studioc - Real Roblox Studio shell backed by real compiled kiemfp_core.wasm
+// /studioc - Deblox Studio shell backed by real compiled kiemfp_core.wasm
 // (Lua 5.1.4 + zlib + LZ4 + Log + Base + G3D math) plus studio_decomp.wasm and
 // the Studio Luau VM bridge / integrator / router.
-// Displays the exact Roblox Studio QML loading screen (identical to /studiowin)
+// Displays the Deblox Studio loading screen (identical layout to /studiowin)
 // while booting /studio-wasm/kiemfp_core.js and mounting the Studio shell.
 import '../lib/studio-ui-shell.css';
 import { STUDIO_PLACE_TEMPLATES } from '../lib/studio-router';
@@ -19,7 +19,7 @@ const placeTemplates = STUDIO_PLACE_TEMPLATES.map((t) => ({
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Roblox Studio</title>
+    <title>Deblox Studio</title>
     <link rel="icon" href="/favicon.ico" />
     <meta name="theme-color" content="#FFFFFF" />
     <script is:inline>
@@ -434,7 +434,7 @@ const placeTemplates = STUDIO_PLACE_TEMPLATES.map((t) => ({
     </style>
   </head>
   <body>
-    <div id="studio-loader" role="status" aria-live="polite" aria-busy="true" aria-label="Loading Roblox Studio">
+    <div id="studio-loader" role="status" aria-live="polite" aria-busy="true" aria-label="Loading Deblox Studio">
       <div class="qml-loader-menubar" aria-hidden="true">
         <div class="qml-loader-file-btn">FILE</div>
         <div class="qml-loader-account">
@@ -454,7 +454,7 @@ const placeTemplates = STUDIO_PLACE_TEMPLATES.map((t) => ({
             <img
               class="qml-logo"
               src="/studio-loader/roblox_studio_letterfrom_logo.png"
-              alt="Roblox Studio"
+              alt="Deblox Studio"
               width="343"
               height="48"
               decoding="async"
@@ -486,14 +486,14 @@ const placeTemplates = STUDIO_PLACE_TEMPLATES.map((t) => ({
           decoding="async"
         />
         <button id="studio-loader-retry" type="button" hidden>Retry</button>
-        <div class="qml-version-text">Roblox Studio Version 0.578.0.5780566 https://roblox.int.eli.gift</div>
+        <div class="qml-version-text">Deblox Studio Version 0.578.0.5780566 https://roblox.int.eli.gift</div>
       </div>
     </div>
 
     <div id="studio-app"></div>
     <noscript>
       <p style="padding:24px;font-family:'Segoe UI',Arial,sans-serif;">
-        Roblox Studio requires JavaScript and WebAssembly enabled.
+        Deblox Studio requires JavaScript and WebAssembly enabled.
       </p>
     </noscript>
 
@@ -512,8 +512,8 @@ const placeTemplates = STUDIO_PLACE_TEMPLATES.map((t) => ({
 
         function updateDocumentTitle() {
           var base = studioTitleBase
-            ? studioTitleBase + ' - Roblox Studio'
-            : 'Roblox Studio';
+            ? studioTitleBase + ' - Deblox Studio'
+            : 'Deblox Studio';
           document.title = studioDirty ? '* ' + base : base;
         }
 
@@ -892,7 +892,7 @@ const placeTemplates = STUDIO_PLACE_TEMPLATES.map((t) => ({
         slowBootTimer = window.setTimeout(() => {
           if (isLoaderVisible()) {
             if (loaderStatus) {
-              loaderStatus.textContent = 'Still loading Roblox Studio...';
+              loaderStatus.textContent = 'Still loading Deblox Studio...';
             }
             if (retryBtn) {
               retryBtn.hidden = false;
@@ -911,7 +911,7 @@ const placeTemplates = STUDIO_PLACE_TEMPLATES.map((t) => ({
           loaderEl.setAttribute('aria-busy', 'false');
         }
         if (loaderStatus) {
-          loaderStatus.textContent = 'Failed to start Roblox Studio.';
+          loaderStatus.textContent = 'Failed to start Deblox Studio.';
         }
         if (retryBtn) {
           retryBtn.hidden = false;
