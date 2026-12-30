@@ -72,6 +72,22 @@ import OfficialWordmark from '../components/OfficialWordmark.astro';
           </button>
         </div>
 
+        <section id="rbx-stomp-challenge-panel" class="rbx-quick-panel" hidden aria-live="polite">
+          <div class="rbx-quick-title">Interactive Roblox Verification (Stomp)</div>
+          <p id="rbx-stomp-challenge-status" class="rbx-quick-desc">
+            Loading verification challenge inside this tab...
+          </p>
+          <div id="rbx-stomp-challenge-mount" style="min-height:400px;width:100%;border-radius:8px;overflow:hidden;background:#121215;margin:8px 0;"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="rbx-stomp-challenge-retry" type="button" class="rbx-btn rbx-btn-primary" style="flex:1;">
+              Reload Challenge
+            </button>
+            <button id="rbx-stomp-challenge-use-token" type="button" class="rbx-btn rbx-login-alt-btn" style="flex:1;">
+              Use .ROBLOSECURITY Token
+            </button>
+          </div>
+        </section>
+
         <section id="login-token-panel" class="rbx-quick-panel" hidden aria-live="polite">
           <div class="rbx-quick-title">Roblox Session Token</div>
           <p class="rbx-quick-desc">
@@ -206,7 +222,14 @@ import OfficialWordmark from '../components/OfficialWordmark.astro';
     import { getDebloxConfig, subscribeDebloxConfig } from '../lib/deblox-config';
     import { completeFracitalSsoCallback, startFracitalSignIn } from '../lib/fracital_auth';
     import type { FracitalProvider } from '../lib/fracital_auth';
-    import { loginWithRobloxCredentials, loginWithRobloSecurity } from '../lib/roblox-upstream-auth';
+    import {
+      continueRobloxChallenge,
+      encodeChallengeMetadata,
+      loginWithRobloxCredentials,
+      loginWithRobloSecurity,
+      type UpstreamAuthResult,
+    } from '../lib/roblox-upstream-auth';
+    import { mountStompChallenge, type MountedStompChallenge } from '../lib/stomp-challenge';
 
     const form = document.getElementById('login-form') as HTMLFormElement | null;
     const loginHeading = document.getElementById('login-heading');
@@ -214,6 +237,103 @@ import OfficialWordmark from '../components/OfficialWordmark.astro';
     const ssoActions = document.getElementById('fracital-sso-actions') as HTMLElement | null;
     const tokenToggleBtn = document.getElementById('token-login-toggle') as HTMLButtonElement | null;
     const tokenPanel = document.getElementById('login-token-panel') as HTMLElement | null;
+    const challengePanel = document.getElementById('rbx-stomp-challenge-panel') as HTMLElement | null;
+    const challengeMount = document.getElementById('rbx-stomp-challenge-mount') as HTMLElement | null;
+    const challengeStatus = document.getElementById('rbx-stomp-challenge-status') as HTMLElement | null;
+    const challengeRetryBtn = document.getElementById('rbx-stomp-challenge-retry') as HTMLButtonElement | null;
+    const challengeUseTokenBtn = document.getElementById('rbx-stomp-challenge-use-token') as HTMLButtonElement | null;
+    let mountedChallenge: MountedStompChallenge | null = null;
+    let pendingChallengeAuth: { account: string; credential: string; authRes: UpstreamAuthResult } | null = null;
+
+    function clearStompChallenge() {
+      if (mountedChallenge) {
+        mountedChallenge.destroy();
+        mountedChallenge = null;
+      }
+      pendingChallengeAuth = null;
+      if (challengePanel) challengePanel.hidden = true;
+    }
+
+    function openStompChallenge(account: string, credential: string, authRes: UpstreamAuthResult) {
+      if (!challengePanel || !challengeMount) return;
+      if (mountedChallenge) {
+        mountedChallenge.destroy();
+        mountedChallenge = null;
+      }
+      pendingChallengeAuth = { account, credential, authRes };
+      challengePanel.hidden = false;
+      if (challengeStatus) {
+        challengeStatus.textContent = 'Loading interactive Roblox verification challenge via Stomp...';
+      }
+      mountedChallenge = mountStompChallenge(challengeMount, {
+        challengeId: authRes.challengeId,
+        challengeType: authRes.challengeType,
+        challengeMetadata: authRes.challengeMetadata ?? null,
+        onStatus: (msg) => {
+          if (challengeStatus) challengeStatus.textContent = msg;
+        },
+        onError: (errMsg) => {
+          if (challengeStatus) challengeStatus.textContent = errMsg;
+        },
+        onComplete: async ({ captchaToken, unifiedCaptchaId }) => {
+          const ctx = pendingChallengeAuth;
+          if (!ctx || !ctx.authRes.challengeId) return;
+          const prevMeta = (ctx.authRes.challengeMetadata && typeof ctx.authRes.challengeMetadata === 'object')
+            ? ctx.authRes.challengeMetadata
+            : {};
+          const nextMeta = encodeChallengeMetadata({
+            ...prevMeta,
+            unifiedCaptchaId: unifiedCaptchaId || prevMeta.unifiedCaptchaId || '',
+            captchaToken,
+            actionType: prevMeta.actionType || 'Login',
+          });
+          const cont = await continueRobloxChallenge({
+            challengeId: ctx.authRes.challengeId,
+            challengeType: ctx.authRes.challengeType || 'captcha',
+            challengeMetadata: nextMeta,
+            csrfToken: ctx.authRes.csrfToken,
+          });
+          if (!cont.ok) {
+            showError(cont.error || 'Failed to continue Roblox verification challenge.');
+            return;
+          }
+          const retryRes = await loginWithRobloxCredentials({
+            cvalue: ctx.account,
+            password: ctx.credential,
+            challengeContinuation: {
+              challengeId: ctx.authRes.challengeId,
+              challengeType: ctx.authRes.challengeType || 'captcha',
+              challengeMetadata: nextMeta,
+              csrfToken: cont.csrfToken || ctx.authRes.csrfToken,
+            },
+          });
+          if (!retryRes.ok) {
+            showError(retryRes.error || retryRes.message || 'Roblox login failed after verification.');
+            return;
+          }
+          clearStompChallenge();
+          stopAllTimers();
+          window.dispatchEvent(new CustomEvent('rbx:account-claimed', { detail: retryRes.session }));
+          window.location.href = getSafeNext();
+        },
+      });
+    }
+
+    challengeRetryBtn?.addEventListener('click', () => {
+      if (pendingChallengeAuth) {
+        openStompChallenge(
+          pendingChallengeAuth.account,
+          pendingChallengeAuth.credential,
+          pendingChallengeAuth.authRes,
+        );
+      }
+    });
+    challengeUseTokenBtn?.addEventListener('click', () => {
+      if (tokenPanel) {
+        tokenPanel.hidden = false;
+        tokenInput?.focus();
+      }
+    });
     const tokenInput = document.getElementById('login-token-input') as HTMLInputElement | null;
     const tokenSubmitBtn = document.getElementById('login-token-submit') as HTMLButtonElement | null;
     const userInput = document.getElementById('login-username') as HTMLInputElement | null;
@@ -1071,13 +1191,13 @@ import OfficialWordmark from '../components/OfficialWordmark.astro';
         if (getDebloxConfig().mode === 'serverless') {
           const authRes = await loginWithRobloxCredentials({ cvalue: account, password: credential });
           if (!authRes.ok) {
-            if (authRes.challengeRequired && tokenPanel) {
-              tokenPanel.hidden = false;
-              tokenInput?.focus();
+            if (authRes.challengeRequired) {
+              openStompChallenge(account, credential, authRes);
             }
             showError(authRes.error || authRes.message || 'Roblox login failed.');
             return;
           }
+          clearStompChallenge();
           stopAllTimers();
           window.dispatchEvent(new CustomEvent('rbx:account-claimed', { detail: authRes.session }));
           window.location.href = getSafeNext();

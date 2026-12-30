@@ -10,9 +10,26 @@ export const UPSTREAM_COOKIE_SESSION_KEY = 'deblox.roblox.cookie';
 
 export const ROBLOX_ENDPOINTS = Object.freeze({
   login: 'https://auth.roblox.com/v2/login',
+  challengeContinue: 'https://apis.roblox.com/challenge/v1/continue',
   authenticatedUser: 'https://users.roblox.com/v1/users/authenticated',
   avatarHeadshot: 'https://thumbnails.roblox.com/v1/users/avatar-headshot',
 });
+
+export interface RobloxChallengeMetadata {
+  unifiedCaptchaId?: string;
+  dataExchangeBlob?: string;
+  actionType?: string;
+  genericChallengeId?: string;
+  rememberDevice?: boolean;
+  [key: string]: unknown;
+}
+
+export interface RobloxChallengeContinuation {
+  challengeId: string;
+  challengeType: string;
+  challengeMetadata: string;
+  csrfToken?: string;
+}
 
 export type UpstreamAuthSource = 'roblox-upstream' | 'roblosecurity';
 
@@ -31,6 +48,15 @@ export interface RobloxCredentialLoginInput {
   password: string;
   fetchImpl?: typeof fetch;
   persistCookie?: boolean;
+  challengeContinuation?: RobloxChallengeContinuation;
+}
+
+export interface RobloxChallengeContinueInput {
+  challengeId: string;
+  challengeType: string;
+  challengeMetadata: string;
+  csrfToken?: string;
+  fetchImpl?: typeof fetch;
 }
 
 export interface RobloxCookieLoginOptions {
@@ -43,13 +69,17 @@ export interface UpstreamAuthResult {
   session?: UpstreamRobloxSession;
   status?: number;
   challengeRequired?: boolean;
+  challengeId?: string;
   challengeType?: string;
+  challengeMetadata?: RobloxChallengeMetadata | null;
+  rawChallengeMetadata?: string;
+  csrfToken?: string;
   message?: string;
   error?: string;
 }
 
 const CHALLENGE_MESSAGE =
-  'Roblox requires an interactive verification challenge. Complete login on roblox.com or sign in with a .ROBLOSECURITY session token.';
+  'Roblox requires an interactive verification challenge. Complete it in the verification frame below or sign in with a .ROBLOSECURITY session token.';
 
 function getLocalStorage(): Storage | undefined {
   try {
@@ -241,6 +271,111 @@ function inferCredentialType(cvalue: string): 'Username' | 'Email' | 'PhoneNumbe
   return 'Username';
 }
 
+export function decodeChallengeMetadata(raw: string | null | undefined): RobloxChallengeMetadata | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  let jsonText = trimmed;
+  if (!trimmed.startsWith('{')) {
+    try {
+      if (typeof atob === 'function') {
+        jsonText = atob(trimmed);
+      } else if (typeof Buffer !== 'undefined') {
+        jsonText = Buffer.from(trimmed, 'base64').toString('utf8');
+      }
+    } catch {
+      return null;
+    }
+  }
+  try {
+    const parsed = JSON.parse(jsonText);
+    return parsed && typeof parsed === 'object' ? (parsed as RobloxChallengeMetadata) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function encodeChallengeMetadata(meta: Record<string, unknown>): string {
+  const json = JSON.stringify(meta);
+  if (typeof btoa === 'function') {
+    return btoa(json);
+  }
+  if (typeof Buffer !== 'undefined') {
+    return Buffer.from(json, 'utf8').toString('base64');
+  }
+  return json;
+}
+
+function extractRobloSecurityFromSetCookie(res: Response): string | undefined {
+  const headerVal = res.headers.get('set-cookie');
+  if (!headerVal) return undefined;
+  const m = headerVal.match(/\.ROBLOSECURITY=([^;\r\n]+)/i);
+  if (!m || !m[1]) return undefined;
+  const normalized = normalizeRobloSecurityCookie(m[1]);
+  return normalized.ok ? normalized.token : undefined;
+}
+
+export async function continueRobloxChallenge(
+  input: RobloxChallengeContinueInput,
+): Promise<{ ok: boolean; status?: number; csrfToken?: string; error?: string }> {
+  const defaultFetch: typeof fetch = typeof window !== 'undefined' ? (wispFetch as typeof fetch) : fetch;
+  const fetchFn = input.fetchImpl ?? defaultFetch;
+  const relayUrl = resolveWispRelayUrl();
+
+  const buildHeaders = (csrf?: string): Record<string, string> => {
+    const h: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-Deblox-Wisp-Relay': relayUrl,
+    };
+    if (csrf) h['X-CSRF-Token'] = csrf;
+    return h;
+  };
+
+  const payload = JSON.stringify({
+    challengeId: input.challengeId,
+    challengeType: input.challengeType,
+    challengeMetadata: input.challengeMetadata,
+  });
+
+  let csrf = input.csrfToken;
+  let res: Response;
+  try {
+    res = await fetchFn(ROBLOX_ENDPOINTS.challengeContinue, {
+      method: 'POST',
+      headers: buildHeaders(csrf),
+      body: payload,
+    });
+    const nextCsrf = res.headers.get('x-csrf-token')?.trim() || '';
+    if (res.status === 403 && nextCsrf && !res.headers.get('rblx-challenge-id')) {
+      csrf = nextCsrf;
+      res = await fetchFn(ROBLOX_ENDPOINTS.challengeContinue, {
+        method: 'POST',
+        headers: buildHeaders(csrf),
+        body: payload,
+      });
+    }
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : 'Network error';
+    return { ok: false, error: `Could not reach apis.roblox.com (${detail}).` };
+  }
+
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    return {
+      ok: false,
+      status: res.status,
+      csrfToken: res.headers.get('x-csrf-token')?.trim() || csrf,
+      error: extractUpstreamError(body, `Roblox challenge continuation failed (HTTP ${res.status}).`),
+    };
+  }
+  return {
+    ok: true,
+    status: res.status,
+    csrfToken: res.headers.get('x-csrf-token')?.trim() || csrf,
+  };
+}
+
 export async function loginWithRobloxCredentials(
   input: RobloxCredentialLoginInput,
 ): Promise<UpstreamAuthResult> {
@@ -255,17 +390,41 @@ export async function loginWithRobloxCredentials(
   const relayUrl = resolveWispRelayUrl();
   const ctype = input.ctype ?? inferCredentialType(cvalue);
 
+  const buildHeaders = (csrf?: string): Record<string, string> => {
+    const h: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-Deblox-Wisp-Relay': relayUrl,
+    };
+    if (csrf) {
+      h['X-CSRF-Token'] = csrf;
+    }
+    if (input.challengeContinuation) {
+      h['rblx-challenge-id'] = input.challengeContinuation.challengeId;
+      h['rblx-challenge-type'] = input.challengeContinuation.challengeType;
+      h['rblx-challenge-metadata'] = input.challengeContinuation.challengeMetadata;
+    }
+    return h;
+  };
+
+  let csrfToken = input.challengeContinuation?.csrfToken;
   let res: Response;
   try {
     res = await fetchFn(ROBLOX_ENDPOINTS.login, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        'X-Deblox-Wisp-Relay': relayUrl,
-      },
+      headers: buildHeaders(csrfToken),
       body: JSON.stringify({ ctype, cvalue, password }),
     });
+    const nextCsrf = res.headers.get('x-csrf-token')?.trim() || '';
+    const hasChallengeHeader = Boolean(res.headers.get('rblx-challenge-id'));
+    if (res.status === 403 && nextCsrf && !hasChallengeHeader) {
+      csrfToken = nextCsrf;
+      res = await fetchFn(ROBLOX_ENDPOINTS.login, {
+        method: 'POST',
+        headers: buildHeaders(csrfToken),
+        body: JSON.stringify({ ctype, cvalue, password }),
+      });
+    }
   } catch (err) {
     const detail = err instanceof Error ? err.message : 'Network error';
     return {
@@ -274,6 +433,11 @@ export async function loginWithRobloxCredentials(
     };
   }
 
+  const finalCsrf = res.headers.get('x-csrf-token')?.trim() || csrfToken;
+  const challengeId = res.headers.get('rblx-challenge-id')?.trim() || undefined;
+  const rawChallengeMetadata = res.headers.get('rblx-challenge-metadata')?.trim() || undefined;
+  const challengeMetadata = decodeChallengeMetadata(rawChallengeMetadata);
+
   const body = await res.json().catch(() => null);
   const challengeType = detectChallenge(res, body);
   if (challengeType || (res.status === 403 && !body)) {
@@ -281,7 +445,11 @@ export async function loginWithRobloxCredentials(
       ok: false,
       status: res.status,
       challengeRequired: true,
+      challengeId,
       challengeType: challengeType || 'interactive',
+      challengeMetadata,
+      rawChallengeMetadata,
+      csrfToken: finalCsrf,
       message: CHALLENGE_MESSAGE,
       error: CHALLENGE_MESSAGE,
     };
@@ -294,18 +462,23 @@ export async function loginWithRobloxCredentials(
         ok: false,
         status: res.status,
         challengeRequired: true,
+        challengeId,
         challengeType: 'challenge',
+        challengeMetadata,
+        rawChallengeMetadata,
+        csrfToken: finalCsrf,
         message: CHALLENGE_MESSAGE,
         error: CHALLENGE_MESSAGE,
       };
     }
-    return { ok: false, status: res.status, error: msg };
+    return { ok: false, status: res.status, csrfToken: finalCsrf, error: msg };
   }
 
   if (!res.ok) {
     return {
       ok: false,
       status: res.status,
+      csrfToken: finalCsrf,
       error: extractUpstreamError(body, `Roblox login failed (HTTP ${res.status}).`),
     };
   }
@@ -326,6 +499,7 @@ export async function loginWithRobloxCredentials(
     };
   }
 
+  const extractedCookie = extractRobloSecurityFromSetCookie(res);
   const session: UpstreamRobloxSession = {
     userId,
     name,
@@ -334,7 +508,7 @@ export async function loginWithRobloxCredentials(
     savedAt: Date.now(),
     wispRelayUrl: relayUrl,
   };
-  saveUpstreamSession(session, undefined, Boolean(input.persistCookie));
+  saveUpstreamSession(session, extractedCookie, Boolean(input.persistCookie));
   return { ok: true, status: res.status, session };
 }
 

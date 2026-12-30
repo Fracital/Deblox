@@ -70,6 +70,9 @@ const {
   clearUpstreamSession,
   loginWithRobloxCredentials,
   loginWithRobloSecurity,
+  continueRobloxChallenge,
+  decodeChallengeMetadata,
+  encodeChallengeMetadata,
 } = authMod;
 
 test.beforeEach(() => {
@@ -222,4 +225,64 @@ test('saveUpstreamSession and clearUpstreamSession isolate cookie storage cleanl
   clearUpstreamSession();
   assert.equal(globalThis.window.localStorage.getItem(UPSTREAM_SESSION_STORAGE_KEY), null);
   assert.equal(globalThis.window.sessionStorage.getItem(UPSTREAM_COOKIE_SESSION_KEY), null);
+});
+
+test('loginWithRobloxCredentials retries once on 403 x-csrf-token and decodes challenge metadata', async () => {
+  const seen = [];
+  const metaB64 = encodeChallengeMetadata({
+    unifiedCaptchaId: 'ucap-123',
+    dataExchangeBlob: 'blob-xyz',
+    actionType: 'Login',
+  });
+  const fetchImpl = async (_url, init) => {
+    seen.push(init.headers);
+    if (seen.length === 1) {
+      return new Response(JSON.stringify({ errors: [{ code: 0, message: 'Token Validation Failed' }] }), {
+        status: 403,
+        headers: { 'x-csrf-token': 'csrf-abc' },
+      });
+    }
+    return new Response(JSON.stringify({ errors: [{ code: 0, message: 'Challenge is required to authorize the request' }] }), {
+      status: 403,
+      headers: {
+        'x-csrf-token': 'csrf-abc',
+        'rblx-challenge-id': 'cid-999',
+        'rblx-challenge-type': 'captcha',
+        'rblx-challenge-metadata': metaB64,
+      },
+    });
+  };
+  const res = await loginWithRobloxCredentials({ cvalue: 'alice', password: 'pw', fetchImpl });
+  assert.equal(seen.length, 2);
+  assert.equal(seen[1]['X-CSRF-Token'], 'csrf-abc');
+  assert.equal(res.ok, false);
+  assert.equal(res.challengeRequired, true);
+  assert.equal(res.challengeId, 'cid-999');
+  assert.equal(res.challengeType, 'captcha');
+  assert.equal(res.csrfToken, 'csrf-abc');
+  assert.equal(res.challengeMetadata?.unifiedCaptchaId, 'ucap-123');
+  assert.equal(res.challengeMetadata?.dataExchangeBlob, 'blob-xyz');
+  assert.equal(decodeChallengeMetadata(metaB64)?.actionType, 'Login');
+});
+
+test('continueRobloxChallenge sends challenge fields and retries on CSRF 403', async () => {
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, headers: init.headers, body: JSON.parse(init.body) });
+    if (calls.length === 1) {
+      return new Response('{}', { status: 403, headers: { 'x-csrf-token': 'csrf-next' } });
+    }
+    return new Response('{}', { status: 200, headers: { 'x-csrf-token': 'csrf-next' } });
+  };
+  const res = await continueRobloxChallenge({
+    challengeId: 'cid-999',
+    challengeType: 'captcha',
+    challengeMetadata: 'meta-b64',
+    csrfToken: 'csrf-old',
+    fetchImpl,
+  });
+  assert.equal(res.ok, true);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].body.challengeId, 'cid-999');
+  assert.equal(calls[1].headers['X-CSRF-Token'], 'csrf-next');
 });

@@ -75,6 +75,20 @@ const years = Array.from({ length: 100 }, (_, i) => currentYear - i);
         .ROBLOSECURITY Session Token
       </button>
     </div>
+    <div id="rbx-modal-stomp-challenge-panel" class="rbx-modal-token-panel" hidden>
+      <p id="rbx-modal-stomp-challenge-status" class="rbx-modal-quick-desc">
+        Loading verification challenge inside this tab...
+      </p>
+      <div id="rbx-modal-stomp-challenge-mount" style="min-height:400px;width:100%;border-radius:8px;overflow:hidden;background:#121215;margin:8px 0;"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="rbx-modal-stomp-challenge-retry" type="button" class="rbx-btn rbx-btn-primary" style="flex:1;">
+          Reload Challenge
+        </button>
+        <button id="rbx-modal-stomp-challenge-use-token" type="button" class="rbx-btn rbx-modal-alt-btn" style="flex:1;">
+          Use .ROBLOSECURITY Token
+        </button>
+      </div>
+    </div>
     <div id="rbx-modal-token-panel" class="rbx-modal-token-panel" hidden>
       <p class="rbx-modal-quick-desc">
         Paste your Roblox <code>.ROBLOSECURITY</code> session cookie to verify directly with <code>users.roblox.com</code>. Stored only for this browser session.
@@ -265,13 +279,115 @@ const years = Array.from({ length: 100 }, (_, i) => currentYear - i);
 <script>
   import { getDebloxConfig, subscribeDebloxConfig } from '../lib/deblox-config';
   import { startFracitalSignIn, type FracitalProvider } from '../lib/fracital_auth';
-  import { loginWithRobloxCredentials, loginWithRobloSecurity } from '../lib/roblox-upstream-auth';
+  import {
+    continueRobloxChallenge,
+    encodeChallengeMetadata,
+    loginWithRobloxCredentials,
+    loginWithRobloSecurity,
+    type UpstreamAuthResult,
+  } from '../lib/roblox-upstream-auth';
+  import { mountStompChallenge, type MountedStompChallenge } from '../lib/stomp-challenge';
 
   const modalBackdrop = document.getElementById('rbx-auth-modal') as HTMLElement | null;
   const modalSsoDivider = document.getElementById('rbx-modal-sso-divider') as HTMLElement | null;
   const modalSsoGroup = document.getElementById('rbx-modal-sso-group') as HTMLElement | null;
   const modalTokenToggle = document.getElementById('rbx-modal-token-toggle') as HTMLButtonElement | null;
   const modalTokenPanel = document.getElementById('rbx-modal-token-panel') as HTMLElement | null;
+  const modalChallengePanel = document.getElementById('rbx-modal-stomp-challenge-panel') as HTMLElement | null;
+  const modalChallengeMount = document.getElementById('rbx-modal-stomp-challenge-mount') as HTMLElement | null;
+  const modalChallengeStatus = document.getElementById('rbx-modal-stomp-challenge-status') as HTMLElement | null;
+  const modalChallengeRetryBtn = document.getElementById('rbx-modal-stomp-challenge-retry') as HTMLButtonElement | null;
+  const modalChallengeUseTokenBtn = document.getElementById('rbx-modal-stomp-challenge-use-token') as HTMLButtonElement | null;
+  let modalMountedChallenge: MountedStompChallenge | null = null;
+  let modalPendingChallenge: { account: string; credential: string; authRes: UpstreamAuthResult } | null = null;
+
+  function clearModalStompChallenge() {
+    if (modalMountedChallenge) {
+      modalMountedChallenge.destroy();
+      modalMountedChallenge = null;
+    }
+    modalPendingChallenge = null;
+    if (modalChallengePanel) modalChallengePanel.hidden = true;
+  }
+
+  function openModalStompChallenge(account: string, credential: string, authRes: UpstreamAuthResult) {
+    if (!modalChallengePanel || !modalChallengeMount) return;
+    if (modalMountedChallenge) {
+      modalMountedChallenge.destroy();
+      modalMountedChallenge = null;
+    }
+    modalPendingChallenge = { account, credential, authRes };
+    modalChallengePanel.hidden = false;
+    if (modalChallengeStatus) {
+      modalChallengeStatus.textContent = 'Loading interactive Roblox verification challenge via Stomp...';
+    }
+    modalMountedChallenge = mountStompChallenge(modalChallengeMount, {
+      challengeId: authRes.challengeId,
+      challengeType: authRes.challengeType,
+      challengeMetadata: authRes.challengeMetadata ?? null,
+      onStatus: (msg) => {
+        if (modalChallengeStatus) modalChallengeStatus.textContent = msg;
+      },
+      onError: (errMsg) => {
+        if (modalChallengeStatus) modalChallengeStatus.textContent = errMsg;
+      },
+      onComplete: async ({ captchaToken, unifiedCaptchaId }) => {
+        const ctx = modalPendingChallenge;
+        if (!ctx || !ctx.authRes.challengeId) return;
+        const prevMeta = (ctx.authRes.challengeMetadata && typeof ctx.authRes.challengeMetadata === 'object')
+          ? ctx.authRes.challengeMetadata
+          : {};
+        const nextMeta = encodeChallengeMetadata({
+          ...prevMeta,
+          unifiedCaptchaId: unifiedCaptchaId || prevMeta.unifiedCaptchaId || '',
+          captchaToken,
+          actionType: prevMeta.actionType || 'Login',
+        });
+        const cont = await continueRobloxChallenge({
+          challengeId: ctx.authRes.challengeId,
+          challengeType: ctx.authRes.challengeType || 'captcha',
+          challengeMetadata: nextMeta,
+          csrfToken: ctx.authRes.csrfToken,
+        });
+        if (!cont.ok) {
+          showModalError(cont.error || 'Failed to continue Roblox verification challenge.');
+          return;
+        }
+        const retryRes = await loginWithRobloxCredentials({
+          cvalue: ctx.account,
+          password: ctx.credential,
+          challengeContinuation: {
+            challengeId: ctx.authRes.challengeId,
+            challengeType: ctx.authRes.challengeType || 'captcha',
+            challengeMetadata: nextMeta,
+            csrfToken: cont.csrfToken || ctx.authRes.csrfToken,
+          },
+        });
+        if (!retryRes.ok) {
+          showModalError(retryRes.error || retryRes.message || 'Roblox login failed after verification.');
+          return;
+        }
+        clearModalStompChallenge();
+        finishAuthSuccess(retryRes.session);
+      },
+    });
+  }
+
+  modalChallengeRetryBtn?.addEventListener('click', () => {
+    if (modalPendingChallenge) {
+      openModalStompChallenge(
+        modalPendingChallenge.account,
+        modalPendingChallenge.credential,
+        modalPendingChallenge.authRes,
+      );
+    }
+  });
+  modalChallengeUseTokenBtn?.addEventListener('click', () => {
+    if (modalTokenPanel) {
+      modalTokenPanel.hidden = false;
+      modalTokenInput?.focus();
+    }
+  });
   const modalTokenInput = document.getElementById('rbx-modal-token-input') as HTMLInputElement | null;
   const modalTokenSubmit = document.getElementById('rbx-modal-token-submit') as HTMLButtonElement | null;
   const openBtn = document.getElementById('rbx-modal-quick-open');
@@ -887,9 +1003,8 @@ const years = Array.from({ length: 100 }, (_, i) => currentYear - i);
         if (getDebloxConfig().mode === 'serverless') {
           const authRes = await loginWithRobloxCredentials({ cvalue: account, password: credential });
           if (!authRes.ok) {
-            if (authRes.challengeRequired && modalTokenPanel) {
-              modalTokenPanel.hidden = false;
-              modalTokenInput?.focus();
+            if (authRes.challengeRequired) {
+              openModalStompChallenge(account, credential, authRes);
             } else {
               setFieldInvalid(siCred);
               siCred?.focus();
@@ -897,6 +1012,7 @@ const years = Array.from({ length: 100 }, (_, i) => currentYear - i);
             showModalError(authRes.error || authRes.message || 'Roblox login failed.');
             return;
           }
+          clearModalStompChallenge();
           finishAuthSuccess(authRes.session);
           return;
         }
