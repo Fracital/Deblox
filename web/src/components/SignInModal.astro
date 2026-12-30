@@ -10,12 +10,12 @@ const days = Array.from({ length: 31 }, (_, i) => i + 1);
 const currentYear = new Date().getFullYear();
 const years = Array.from({ length: 100 }, (_, i) => currentYear - i);
 ---
-<Modal id="rbx-auth-modal" title="Login to Roblox" hideHeader={true} maxWidth="400px">
+<Modal id="rbx-auth-modal" title="Log in to Deblox" hideHeader={true} maxWidth="400px">
   <div class="rbx-auth-modal-head">
     <div class="rbx-auth-modal-brand">
       <OfficialWordmark variant="auto" width={148} height={28} />
     </div>
-    <h2 id="rbx-auth-modal-title" class="rbx-auth-modal-title">Login to Roblox</h2>
+    <h2 id="rbx-auth-modal-title" class="rbx-auth-modal-title">Log in to Deblox</h2>
   </div>
 
   <div id="rbx-modal-auth-error" class="rbx-alert rbx-alert-error rbx-auth-modal-alert" role="alert" aria-live="polite" hidden></div>
@@ -63,17 +63,38 @@ const years = Array.from({ length: 100 }, (_, i) => currentYear - i);
     <div class="rbx-modal-auth-links">
       <a href="/support" class="rbx-modal-auth-link">Forgot Password or Username?</a>
     </div>
-    <div class="rbx-modal-auth-divider" aria-hidden="true"></div>
-    <div class="rbx-modal-alt-actions">
+    <div class="rbx-modal-auth-divider" id="rbx-modal-alt-divider" aria-hidden="true"></div>
+    <div class="rbx-modal-alt-actions" id="rbx-modal-alt-actions">
       <button id="rbx-modal-otp-open" type="button" class="rbx-btn rbx-modal-alt-btn">
         Email Me a One-Time Code
       </button>
       <button id="rbx-modal-quick-open" type="button" class="rbx-btn rbx-modal-alt-btn">
         Quick Sign-in
       </button>
+      <button id="rbx-modal-token-toggle" type="button" class="rbx-btn rbx-modal-alt-btn">
+        .ROBLOSECURITY Session Token
+      </button>
     </div>
-    <div class="rbx-modal-auth-divider" aria-hidden="true"></div>
-    <div class="rbx-modal-sso-group" aria-label="Continue with Fracital">
+    <div id="rbx-modal-token-panel" class="rbx-modal-token-panel" hidden>
+      <p class="rbx-modal-quick-desc">
+        Paste your Roblox <code>.ROBLOSECURITY</code> session cookie to verify directly with <code>users.roblox.com</code>. Stored only for this browser session.
+      </p>
+      <div class="rbx-auth-modal-field">
+        <label class="rbx-sr-only" for="rbx-modal-token-input">.ROBLOSECURITY Token</label>
+        <input
+          id="rbx-modal-token-input"
+          type="password"
+          class="rbx-input rbx-auth-modal-input"
+          placeholder="_|WARNING:-DO-NOT-SHARE-THIS..."
+          autocomplete="off"
+        />
+      </div>
+      <button id="rbx-modal-token-submit" type="button" class="rbx-btn rbx-btn-primary rbx-auth-modal-signup-submit">
+        Verify Session Token
+      </button>
+    </div>
+    <div class="rbx-modal-auth-divider" id="rbx-modal-sso-divider" aria-hidden="true"></div>
+    <div class="rbx-modal-sso-group" id="rbx-modal-sso-group" aria-label="Continue with Fracital">
       <button type="button" class="rbx-btn rbx-modal-sso-primary" data-fracital-provider="fracital">
         Continue with Fracital
       </button>
@@ -242,9 +263,17 @@ const years = Array.from({ length: 100 }, (_, i) => currentYear - i);
 </Modal>
 
 <script>
+  import { getDebloxConfig, subscribeDebloxConfig } from '../lib/deblox-config';
   import { startFracitalSignIn, type FracitalProvider } from '../lib/fracital_auth';
+  import { loginWithRobloxCredentials, loginWithRobloSecurity } from '../lib/roblox-upstream-auth';
 
   const modalBackdrop = document.getElementById('rbx-auth-modal') as HTMLElement | null;
+  const modalSsoDivider = document.getElementById('rbx-modal-sso-divider') as HTMLElement | null;
+  const modalSsoGroup = document.getElementById('rbx-modal-sso-group') as HTMLElement | null;
+  const modalTokenToggle = document.getElementById('rbx-modal-token-toggle') as HTMLButtonElement | null;
+  const modalTokenPanel = document.getElementById('rbx-modal-token-panel') as HTMLElement | null;
+  const modalTokenInput = document.getElementById('rbx-modal-token-input') as HTMLInputElement | null;
+  const modalTokenSubmit = document.getElementById('rbx-modal-token-submit') as HTMLButtonElement | null;
   const openBtn = document.getElementById('rbx-modal-quick-open');
   const otpOpenBtn = document.getElementById('rbx-modal-otp-open');
   const otpPanel = document.getElementById('rbx-modal-otp-panel') as HTMLElement | null;
@@ -470,16 +499,27 @@ const years = Array.from({ length: 100 }, (_, i) => currentYear - i);
     errEl.textContent = '';
   }
 
+  function syncBackendModeUI() {
+    const serverless = getDebloxConfig().mode === 'serverless';
+    if (modalSsoDivider) modalSsoDivider.hidden = serverless;
+    if (modalSsoGroup) modalSsoGroup.hidden = serverless;
+    if (otpOpenBtn) (otpOpenBtn as HTMLElement).hidden = serverless;
+    if (openBtn) (openBtn as HTMLElement).hidden = serverless;
+    if (modalTokenToggle) modalTokenToggle.hidden = !serverless;
+    if (!serverless && modalTokenPanel) modalTokenPanel.hidden = true;
+    syncModalHeading();
+  }
+
   function syncModalHeading() {
     if (!modalTitle) return;
     if (signupForm && !signupForm.hidden) {
-      modalTitle.textContent = 'Sign Up for Roblox';
+      modalTitle.textContent = 'Sign Up for Deblox';
     } else if (otpPanel && !otpPanel.hidden) {
       modalTitle.textContent = 'One-Time Code';
     } else if (quickPanel && !quickPanel.hidden) {
       modalTitle.textContent = 'Quick Sign-in';
     } else {
-      modalTitle.textContent = 'Login to Roblox';
+      modalTitle.textContent = getDebloxConfig().mode === 'serverless' ? 'Log in to Deblox' : 'Login to Roblox';
     }
   }
 
@@ -844,6 +884,22 @@ const years = Array.from({ length: 100 }, (_, i) => currentYear - i);
       }
 
       try {
+        if (getDebloxConfig().mode === 'serverless') {
+          const authRes = await loginWithRobloxCredentials({ cvalue: account, password: credential });
+          if (!authRes.ok) {
+            if (authRes.challengeRequired && modalTokenPanel) {
+              modalTokenPanel.hidden = false;
+              modalTokenInput?.focus();
+            } else {
+              setFieldInvalid(siCred);
+              siCred?.focus();
+            }
+            showModalError(authRes.error || authRes.message || 'Roblox login failed.');
+            return;
+          }
+          finishAuthSuccess(authRes.session);
+          return;
+        }
         const res = await fetch('/roblox/account/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1300,9 +1356,48 @@ const years = Array.from({ length: 100 }, (_, i) => currentYear - i);
     });
   });
 
+  modalTokenToggle?.addEventListener('click', () => {
+    hideModalError();
+    if (!modalTokenPanel) return;
+    modalTokenPanel.hidden = !modalTokenPanel.hidden;
+    if (!modalTokenPanel.hidden) modalTokenInput?.focus();
+  });
+
+  modalTokenSubmit?.addEventListener('click', async () => {
+    hideModalError();
+    const raw = (modalTokenInput?.value || '').trim();
+    if (!raw) {
+      showModalError('Enter your .ROBLOSECURITY session token.');
+      modalTokenInput?.focus();
+      return;
+    }
+    if (modalTokenSubmit) {
+      modalTokenSubmit.disabled = true;
+      modalTokenSubmit.textContent = 'Verifying...';
+    }
+    try {
+      const authRes = await loginWithRobloSecurity(raw);
+      if (!authRes.ok) {
+        showModalError(authRes.error || 'Could not verify .ROBLOSECURITY token.');
+        return;
+      }
+      if (modalTokenInput) modalTokenInput.value = '';
+      finishAuthSuccess(authRes.session);
+    } finally {
+      if (modalTokenSubmit) {
+        modalTokenSubmit.disabled = false;
+        modalTokenSubmit.textContent = 'Verify Session Token';
+      }
+    }
+  });
+
+  syncBackendModeUI();
+  const unsubDebloxCfg = subscribeDebloxConfig(() => syncBackendModeUI());
+
   window.addEventListener('pagehide', () => {
     stopAllTimers();
     modalObserver?.disconnect();
+    unsubDebloxCfg();
   });
 </script>
 
@@ -1594,6 +1689,13 @@ const years = Array.from({ length: 100 }, (_, i) => currentYear - i);
 
   html[data-theme='dark'] .rbx-modal-auth-link:hover {
     color: #ffffff;
+  }
+
+  .rbx-modal-token-panel {
+    margin: 10px 0 6px;
+    padding: 12px;
+    border: 1px solid var(--rbx-border);
+    border-radius: 8px;
   }
 
   .rbx-modal-auth-divider {

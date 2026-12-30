@@ -10,8 +10,8 @@ interface Props {
 
 const {
   variant = 'auto',
-  width = 235,
-  height = 44,
+  width = 326,
+  height = 60,
   class: className = '',
   alt = 'DEBLOX',
   loading = 'eager',
@@ -34,32 +34,53 @@ const variantClass =
   style={`width:${width}px;height:${height}px`}
 >
   <svg
-    viewBox="0 0 235 44"
+    viewBox="0 0 326 60"
     width={width}
     height={height}
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
     aria-hidden="true"
   >
-    <g transform="translate(4 3)">
-      <path
-        d="M9.6 2.5L36.2 9.6L29.1 36.2L2.5 29.1L9.6 2.5Z"
-        fill="currentColor"
-      />
-      <path
-        d="M16.1 14.3L24.4 16.5L22.2 24.8L13.9 22.6L16.1 14.3Z"
-        class="dbx-wordmark-hole"
-      />
-    </g>
-    <text
-      x="52"
-      y="32"
+    <!-- D (matching 4.193..55.263 vertical bounds and 15.555 stem width) -->
+    <path
       fill="currentColor"
-      font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
-      font-size="31"
-      font-weight="900"
-      letter-spacing="2.2"
-    >DEBLOX</text>
+      fill-rule="evenodd"
+      clip-rule="evenodd"
+      d="M0 4.193H23.965C38.514 4.193 49.5 14.918 49.5 29.728C49.5 44.538 38.514 55.263 23.965 55.263H0V4.193ZM15.555 16.8V42.656H22.8C29.38 42.656 33.9 37.65 33.9 29.728C33.9 21.806 29.38 16.8 22.8 16.8H15.555Z"
+    />
+    <!-- E (matching 4.193..55.263 vertical bounds and 15.555 stem width) -->
+    <path
+      fill="currentColor"
+      d="M56.5 4.193H98.5V16.593H72.055V23.978H94.5V35.478H72.055V42.863H98.5V55.263H56.5V4.193Z"
+    />
+    <!-- B (official roblox-wordmark-white.svg path geometry, shifted to x=106.5) -->
+    <path
+      transform="translate(-10.06 0)"
+      fill="currentColor"
+      fill-rule="evenodd"
+      clip-rule="evenodd"
+      d="m163.019 40.856c0 9.805-6.242 14.407-15.964 14.407H116.56V4.193h29.472c9.721 0 15.963 5.005 15.963 13.789 0 5.515-2.046 9.193-5.935 11.747 4.401 1.934 6.959 5.816 6.959 11.127M131.705 16.45v7.558h10.125c2.763 0 4.401-1.226 4.401-3.881 0-2.452-1.638-3.677-4.401-3.677zm0 26.556h11.359c2.661 0 4.201-1.43 4.201-3.883 0-2.654-1.535-3.88-4.201-3.88h-11.359z"
+    />
+    <!-- L (official roblox-wordmark-white.svg path geometry, shifted to x=160.5) -->
+    <path
+      transform="translate(-10.194 0)"
+      fill="currentColor"
+      d="m170.694 4.193h15.552v35.949h22.309v15.12h-37.863z"
+    />
+    <!-- O (official tilted-square O from roblox-wordmark-white.svg, shifted to x=204.5) -->
+    <path
+      transform="translate(153.844 0)"
+      fill="currentColor"
+      fill-rule="evenodd"
+      clip-rule="evenodd"
+      d="m97.218 59.037L50.656 46.474 63.141 0l23.28 6.282 23.281 6.281zM88.417 24.82 75.42 21.245l-3.48 12.972 12.997 3.575z"
+    />
+    <!-- X (official roblox-wordmark-white.svg path geometry, shifted to x=268.5) -->
+    <path
+      transform="translate(4.58 0)"
+      fill="currentColor"
+      d="m303.216 28.911L320 55.263h-18.528l-9.205-15.02-9.517 15.02h-18.83l17.499-25.74-16.066-25.33h18.522l8.494 13.789 8.187-13.789h18.42z"
+    />
   </svg>
 </span>
 
@@ -82,33 +103,16 @@ const variantClass =
     color: #ffffff;
   }
 
-  .dbx-wordmark--white .dbx-wordmark-hole {
-    fill: #0b0d12;
-  }
-
   .dbx-wordmark--dark,
   .dbx-wordmark--default {
     color: #191b1d;
-  }
-
-  .dbx-wordmark--dark .dbx-wordmark-hole,
-  .dbx-wordmark--default .dbx-wordmark-hole {
-    fill: #ffffff;
   }
 
   .dbx-wordmark--auto {
     color: #191b1d;
   }
 
-  .dbx-wordmark--auto .dbx-wordmark-hole {
-    fill: #ffffff;
-  }
-
   html[data-theme='dark'] .dbx-wordmark--auto {
     color: #ffffff;
-  }
-
-  html[data-theme='dark'] .dbx-wordmark--auto .dbx-wordmark-hole {
-    fill: #191b1d;
   }
 </style>

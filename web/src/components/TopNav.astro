@@ -23,9 +23,13 @@ const isActive = (prefix: string) => activePath === prefix || activePath.startsW
     </button>
 
     <a href="/home" class="rbx-logo-link" aria-label="Deblox Home">
-      <svg viewBox="0 0 36 36" width="26" height="26" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="dbx-logo-mark">
-        <path d="M8.6 1.5L34.5 8.4L27.6 34.3L1.7 27.4L8.6 1.5Z" fill="currentColor" />
-        <path d="M14.8 13.0L22.9 15.2L20.7 23.3L12.6 21.1L14.8 13.0Z" class="dbx-logo-mark-hole" />
+      <svg viewBox="50.6 0 59.2 59.1" width="26" height="26" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="dbx-logo-mark">
+        <path
+          fill="currentColor"
+          fill-rule="evenodd"
+          clip-rule="evenodd"
+          d="m97.218 59.037L50.656 46.474 63.141 0l23.28 6.282 23.281 6.281zM88.417 24.82 75.42 21.245l-3.48 12.972 12.997 3.575z"
+        />
       </svg>
     </a>
 
@@ -181,7 +185,6 @@ const isActive = (prefix: string) => activePath === prefix || activePath.startsW
         aria-controls="deblox-backend-popover"
         title="Backend & Wisp Relay Settings"
       >
-        <span id="deblox-backend-dot" class="dbx-backend-dot" data-mode="serverless" aria-hidden="true"></span>
         <span id="deblox-backend-label" class="dbx-backend-label">Wisp</span>
       </button>
 
@@ -785,7 +788,6 @@ const isActive = (prefix: string) => activePath === prefix || activePath.startsW
   function bindDebloxBackendSwitcher(): void {
     const btn = document.getElementById('deblox-backend-btn') as HTMLButtonElement | null;
     const popover = document.getElementById('deblox-backend-popover');
-    const dot = document.getElementById('deblox-backend-dot');
     const label = document.getElementById('deblox-backend-label');
     const modeBadge = document.getElementById('deblox-mode-badge');
     const authBadge = document.getElementById('deblox-auth-badge');
@@ -818,8 +820,7 @@ const isActive = (prefix: string) => activePath === prefix || activePath.startsW
     function renderConfigState(cfg: DebloxConfig): void {
       const authMode = resolveAuthMode();
       const isCustom = cfg.mode === 'custom';
-      if (dot) dot.dataset.mode = cfg.mode;
-      if (label) label.textContent = isCustom ? 'Custom' : 'Wisp';
+      if (label) label.textContent = 'Wisp';
       if (modeBadge) {
         modeBadge.dataset.mode = cfg.mode;
         modeBadge.textContent = isCustom ? 'Custom' : 'Serverless';
@@ -1050,16 +1051,8 @@ const isActive = (prefix: string) => activePath === prefix || activePath.startsW
     color: var(--rbx-text-primary, #191b1d);
   }
 
-  .dbx-logo-mark-hole {
-    fill: var(--rbx-surface, #ffffff);
-  }
-
   :root[data-theme='dark'] .dbx-logo-mark {
     color: #ffffff;
-  }
-
-  :root[data-theme='dark'] .dbx-logo-mark-hole {
-    fill: var(--rbx-surface, #1f2226);
   }
 
   /* ---- Deblox Backend & Wisp Relay Switcher ---- */
@@ -1094,18 +1087,6 @@ const isActive = (prefix: string) => activePath === prefix || activePath.startsW
   .dbx-backend-btn:focus-visible {
     outline: 2px solid var(--rbx-accent, #335fff);
     outline-offset: 2px;
-  }
-
-  .dbx-backend-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #00b06f;
-    flex: 0 0 8px;
-  }
-
-  .dbx-backend-dot[data-mode='custom'] {
-    background: #335fff;
   }
 
   .dbx-backend-popover {

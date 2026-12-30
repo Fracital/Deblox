@@ -2,14 +2,14 @@
 import Shell from '../layouts/Shell.astro';
 import OfficialWordmark from '../components/OfficialWordmark.astro';
 ---
-<Shell title="Log in to Roblox" activePath="/login">
+<Shell title="Log in to Deblox" activePath="/login">
   <div class="rbx-login-page">
     <div class="rbx-login-base-container">
       <div class="rbx-auth-card rbx-login-section">
         <div class="rbx-login-brand">
           <OfficialWordmark variant="auto" width={148} height={28} />
         </div>
-        <h1 class="rbx-login-header">Login to Roblox</h1>
+        <h1 id="login-heading" class="rbx-login-header">Log in to Deblox</h1>
 
         <div id="login-error" class="rbx-alert rbx-alert-error" role="alert" aria-live="polite" hidden></div>
         <div id="login-info" class="rbx-alert rbx-alert-info" role="status" aria-live="polite" hidden></div>
@@ -67,9 +67,32 @@ import OfficialWordmark from '../components/OfficialWordmark.astro';
           <button id="cross-device-login-button" type="button" class="rbx-btn rbx-login-alt-btn">
             Quick Sign-in
           </button>
+          <button id="token-login-toggle" type="button" class="rbx-btn rbx-login-alt-btn">
+            .ROBLOSECURITY Session Token
+          </button>
         </div>
 
-        <div class="rbx-login-divider" data-login-chrome aria-hidden="true"></div>
+        <section id="login-token-panel" class="rbx-quick-panel" hidden aria-live="polite">
+          <div class="rbx-quick-title">Roblox Session Token</div>
+          <p class="rbx-quick-desc">
+            Paste your Roblox <code>.ROBLOSECURITY</code> cookie to verify directly with <code>users.roblox.com</code>. Stored only for this browser session.
+          </p>
+          <div class="rbx-field">
+            <label class="sr-only" for="login-token-input">.ROBLOSECURITY Token</label>
+            <input
+              id="login-token-input"
+              type="password"
+              class="rbx-input rbx-login-input"
+              placeholder="_|WARNING:-DO-NOT-SHARE-THIS..."
+              autocomplete="off"
+            />
+          </div>
+          <button id="login-token-submit" type="button" class="rbx-btn rbx-btn-primary rbx-quick-link-btn">
+            Verify Session Token
+          </button>
+        </section>
+
+        <div class="rbx-login-divider" id="fracital-sso-divider" data-login-chrome aria-hidden="true"></div>
         <div class="rbx-login-alt-actions" id="fracital-sso-actions" data-login-chrome aria-label="Sign in with Fracital">
           <button type="button" class="rbx-btn rbx-login-alt-btn" data-fracital-provider="fracital">
             Continue with Fracital
@@ -180,10 +203,19 @@ import OfficialWordmark from '../components/OfficialWordmark.astro';
 
   <script>
     import { AccountApi } from '../lib/api';
+    import { getDebloxConfig, subscribeDebloxConfig } from '../lib/deblox-config';
     import { completeFracitalSsoCallback, startFracitalSignIn } from '../lib/fracital_auth';
     import type { FracitalProvider } from '../lib/fracital_auth';
+    import { loginWithRobloxCredentials, loginWithRobloSecurity } from '../lib/roblox-upstream-auth';
 
     const form = document.getElementById('login-form') as HTMLFormElement | null;
+    const loginHeading = document.getElementById('login-heading');
+    const ssoDivider = document.getElementById('fracital-sso-divider') as HTMLElement | null;
+    const ssoActions = document.getElementById('fracital-sso-actions') as HTMLElement | null;
+    const tokenToggleBtn = document.getElementById('token-login-toggle') as HTMLButtonElement | null;
+    const tokenPanel = document.getElementById('login-token-panel') as HTMLElement | null;
+    const tokenInput = document.getElementById('login-token-input') as HTMLInputElement | null;
+    const tokenSubmitBtn = document.getElementById('login-token-submit') as HTMLButtonElement | null;
     const userInput = document.getElementById('login-username') as HTMLInputElement | null;
     const passInput = document.getElementById('login-password') as HTMLInputElement | null;
     const pwToggleBtn = document.getElementById('login-pw-toggle') as HTMLButtonElement | null;
@@ -502,6 +534,7 @@ import OfficialWordmark from '../components/OfficialWordmark.astro';
       } else if (mode === 'password') {
         stopOtpTimers();
         otpSessionToken = '';
+        syncLoginBackendModeUI();
         userInput?.focus();
       }
     }
@@ -649,13 +682,66 @@ import OfficialWordmark from '../components/OfficialWordmark.astro';
       }
     }
 
+    function syncLoginBackendModeUI() {
+      const serverless = getDebloxConfig().mode === 'serverless';
+      const showPassword = panelMode === 'password';
+      if (loginHeading) {
+        loginHeading.textContent = serverless ? 'Log in to Deblox' : 'Login to Roblox';
+      }
+      if (ssoDivider) ssoDivider.hidden = !showPassword || serverless;
+      if (ssoActions) ssoActions.hidden = !showPassword || serverless;
+      if (otcBtn) otcBtn.hidden = serverless;
+      if (quickBtn) quickBtn.hidden = serverless;
+      if (tokenToggleBtn) tokenToggleBtn.hidden = !serverless;
+      if (!serverless && tokenPanel) tokenPanel.hidden = true;
+    }
+
     syncSignupLink();
+    syncLoginBackendModeUI();
+    const unsubCfg = subscribeDebloxConfig(() => syncLoginBackendModeUI());
     {
       const spInit = new URLSearchParams(window.location.search);
       if (spInit.get('reason') === 'session_expired' || spInit.get('expired') === '1') {
         showInfo('Your session has expired. Please log in again.');
       }
     }
+
+    tokenToggleBtn?.addEventListener('click', () => {
+      clearAlerts();
+      if (!tokenPanel) return;
+      tokenPanel.hidden = !tokenPanel.hidden;
+      if (!tokenPanel.hidden) tokenInput?.focus();
+    });
+
+    tokenSubmitBtn?.addEventListener('click', async () => {
+      clearAlerts();
+      const raw = (tokenInput?.value || '').trim();
+      if (!raw) {
+        showError('Enter your .ROBLOSECURITY session token.');
+        tokenInput?.focus();
+        return;
+      }
+      if (tokenSubmitBtn) {
+        tokenSubmitBtn.disabled = true;
+        tokenSubmitBtn.textContent = 'Verifying...';
+      }
+      try {
+        const authRes = await loginWithRobloSecurity(raw);
+        if (!authRes.ok) {
+          showError(authRes.error || 'Could not verify .ROBLOSECURITY token.');
+          return;
+        }
+        if (tokenInput) tokenInput.value = '';
+        stopAllTimers();
+        window.dispatchEvent(new CustomEvent('rbx:account-claimed', { detail: authRes.session }));
+        window.location.href = getSafeNext();
+      } finally {
+        if (tokenSubmitBtn) {
+          tokenSubmitBtn.disabled = false;
+          tokenSubmitBtn.textContent = 'Verify Session Token';
+        }
+      }
+    });
 
     document.querySelectorAll<HTMLButtonElement>('[data-fracital-provider]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -939,8 +1025,14 @@ import OfficialWordmark from '../components/OfficialWordmark.astro';
       }
     });
 
-    window.addEventListener('beforeunload', stopAllTimers);
-    window.addEventListener('pagehide', stopAllTimers);
+    window.addEventListener('beforeunload', () => {
+      stopAllTimers();
+      unsubCfg();
+    });
+    window.addEventListener('pagehide', () => {
+      stopAllTimers();
+      unsubCfg();
+    });
 
     form?.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -976,6 +1068,21 @@ import OfficialWordmark from '../components/OfficialWordmark.astro';
       }
 
       try {
+        if (getDebloxConfig().mode === 'serverless') {
+          const authRes = await loginWithRobloxCredentials({ cvalue: account, password: credential });
+          if (!authRes.ok) {
+            if (authRes.challengeRequired && tokenPanel) {
+              tokenPanel.hidden = false;
+              tokenInput?.focus();
+            }
+            showError(authRes.error || authRes.message || 'Roblox login failed.');
+            return;
+          }
+          stopAllTimers();
+          window.dispatchEvent(new CustomEvent('rbx:account-claimed', { detail: authRes.session }));
+          window.location.href = getSafeNext();
+          return;
+        }
         const res = await fetch('/roblox/account/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
