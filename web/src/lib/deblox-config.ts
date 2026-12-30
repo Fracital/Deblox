@@ -45,7 +45,7 @@ export const DEFAULT_DEBLOX_PRESETS: Readonly<Record<string, string>> = Object.f
 
 export const DEFAULT_DEBLOX_CONFIG: Readonly<DebloxConfig> = Object.freeze({
   mode: 'serverless',
-  wispRelayUrl: 'https://anura.pro/',
+  wispRelayUrl: 'https://holywisp.fracit.al/',
   backendUrl: '',
   presets: { ...DEFAULT_DEBLOX_PRESETS },
 });
@@ -75,6 +75,13 @@ function normalizeBackendUrl(raw: unknown, fallback = ''): string {
   return parsed.href.replace(/\/+$/, '');
 }
 
+const LEGACY_BROKEN_WISP_RELAYS = new Set([
+  'https://anura.pro/',
+  'http://anura.pro/',
+  'wss://anura.pro/',
+  'ws://anura.pro/',
+]);
+
 function normalizeWispRelayUrl(raw: unknown, fallback = DEFAULT_DEBLOX_CONFIG.wispRelayUrl): string {
   if (typeof raw !== 'string') return fallback;
   const trimmed = raw.trim();
@@ -82,7 +89,11 @@ function normalizeWispRelayUrl(raw: unknown, fallback = DEFAULT_DEBLOX_CONFIG.wi
   const parsed = safeParseUrl(trimmed);
   if (!parsed) return fallback;
   const href = parsed.href;
-  return href.endsWith('/') ? href : `${href}/`;
+  const normalized = href.endsWith('/') ? href : `${href}/`;
+  if (LEGACY_BROKEN_WISP_RELAYS.has(normalized.toLowerCase())) {
+    return DEFAULT_DEBLOX_CONFIG.wispRelayUrl;
+  }
+  return normalized;
 }
 
 function normalizeMode(raw: unknown, fallback: DebloxBackendMode): DebloxBackendMode {

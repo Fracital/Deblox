@@ -3,7 +3,19 @@ import type { CatalogEntry, TrendingEntry } from './api';
 
 export function isSafeSameOriginImg(url?: string | null): boolean {
   if (!url || typeof url !== 'string') return false;
-  return (url.startsWith('/') && !url.startsWith('//')) || url.startsWith('data:image/');
+  if ((url.startsWith('/') && !url.startsWith('//')) || url.startsWith('data:image/')) {
+    return true;
+  }
+  if (url.startsWith('https://')) {
+    try {
+      const parsed = new URL(url);
+      const host = parsed.hostname.toLowerCase();
+      return host === 'rbxcdn.com' || host.endsWith('.rbxcdn.com');
+    } catch {
+      return false;
+    }
+  }
+  return false;
 }
 
 export function renderGameCardHtml(entry: CatalogEntry, wide = false): string {

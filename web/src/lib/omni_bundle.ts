@@ -1,3 +1,6 @@
+import { getDebloxConfig } from './deblox-config';
+import { handleServerlessRobloxApi } from './roblox-serverless-api';
+
 /**
  * Single-round-trip Omni-Bundle client with memory + sessionStorage SWR cache.
  *
@@ -174,11 +177,20 @@ async function fetchFromNetwork(prev: StoredOmniCache | null): Promise<OmniBundl
         headers.set('If-None-Match', prev.etag);
       }
 
-      const res = await fetch('/roblox/omni-bundle', {
-        method: 'GET',
-        credentials: 'include',
-        headers,
-      });
+      let res: Response | null = null;
+      if (getDebloxConfig().mode === 'serverless') {
+        res = await handleServerlessRobloxApi('/roblox/omni-bundle', {
+          method: 'GET',
+          headers,
+        });
+      }
+      if (!res) {
+        res = await fetch('/roblox/omni-bundle', {
+          method: 'GET',
+          credentials: 'include',
+          headers,
+        });
+      }
 
       if (res.status === 304 && prev) {
         const refreshed: StoredOmniCache = {

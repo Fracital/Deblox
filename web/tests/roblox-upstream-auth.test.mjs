@@ -103,13 +103,13 @@ test('isServerlessMode switches with DebloxConfig and buildWispProxyTarget encod
   assert.equal(isServerlessMode(), true);
   setDebloxConfig({ mode: 'custom', backendUrl: 'https://roblox.in.net' });
   assert.equal(isServerlessMode(), false);
-  setDebloxConfig({ mode: 'serverless', wispRelayUrl: 'https://anura.pro' });
+  setDebloxConfig({ mode: 'serverless', wispRelayUrl: 'https://holywisp.fracit.al' });
   assert.equal(isServerlessMode(), true);
 
   const target = buildWispProxyTarget('https://users.roblox.com/v1/users/authenticated');
   assert.equal(
     target,
-    'https://anura.pro/?url=https%3A%2F%2Fusers.roblox.com%2Fv1%2Fusers%2Fauthenticated',
+    'https://holywisp.fracit.al/?url=https%3A%2F%2Fusers.roblox.com%2Fv1%2Fusers%2Fauthenticated',
   );
 });
 
@@ -209,7 +209,7 @@ test('saveUpstreamSession and clearUpstreamSession isolate cookie storage cleanl
       displayName: 'Seven',
       authSource: 'roblosecurity',
       savedAt: 1000,
-      wispRelayUrl: 'https://anura.pro/',
+      wispRelayUrl: 'https://holywisp.fracit.al/',
     },
     'secret-cookie-token-123456',
     false,

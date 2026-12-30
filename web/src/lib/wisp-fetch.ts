@@ -6,6 +6,8 @@ import { resolveWispRelayUrl, subscribeDebloxConfig } from './deblox-config';
 
 export const WISP_RUNTIME_MODULE_PATH = '/assets/rt/hw.mjs';
 const ROBLOX_COOKIE_SESSION_KEY = 'deblox.roblox.cookie';
+const DEFAULT_WISP_WS_URL = 'wss://holywisp.fracit.al/';
+const FALLBACK_WISP_RELAYS = ['wss://holywisp.fracit.al/', 'wss://wispbaby.fracit.al/'];
 
 interface HolyWispRequestResult {
   status: number;
@@ -42,19 +44,19 @@ let inflightInit: Promise<HolyWispTransportInstance> | null = null;
 let configUnsub: (() => void) | null = null;
 
 export function toWispWsUrl(relayUrl?: string): string {
-  const raw = (relayUrl ?? '').trim() || 'wss://anura.pro/';
+  const raw = (relayUrl ?? '').trim() || DEFAULT_WISP_WS_URL;
   let parsed: URL;
   try {
     parsed = new URL(raw);
   } catch {
-    return 'wss://anura.pro/';
+    return DEFAULT_WISP_WS_URL;
   }
   if (parsed.protocol === 'https:') {
     parsed.protocol = 'wss:';
   } else if (parsed.protocol === 'http:') {
     parsed.protocol = 'ws:';
   } else if (parsed.protocol !== 'wss:' && parsed.protocol !== 'ws:') {
-    return 'wss://anura.pro/';
+    return DEFAULT_WISP_WS_URL;
   }
   const href = parsed.href;
   return href.endsWith('/') ? href : `${href}/`;
@@ -107,18 +109,32 @@ async function getOrInitTransport(): Promise<HolyWispTransportInstance> {
     if (!mod || typeof mod.HolyWispTransport !== 'function') {
       throw new Error('HolyWispTransport export missing from /assets/rt/hw.mjs');
     }
-    const transport = new mod.HolyWispTransport({ wisp: relayWs });
-    await transport.init();
-    if (cachedRelayUrl !== relayWs) {
+    const candidates = [relayWs, ...FALLBACK_WISP_RELAYS.filter((u) => u !== relayWs)];
+    let lastErr: unknown = null;
+    for (const candidate of candidates) {
+      const transport = new mod.HolyWispTransport({ wisp: candidate });
       try {
-        transport.close();
-      } catch {
-        // ignore
+        await transport.init();
+        if (cachedRelayUrl !== relayWs) {
+          try {
+            transport.close();
+          } catch {
+            // ignore
+          }
+          throw new Error('Wisp relay URL changed during initialization.');
+        }
+        cachedTransport = transport;
+        return transport;
+      } catch (err) {
+        lastErr = err;
+        try {
+          transport.close();
+        } catch {
+          // ignore
+        }
       }
-      throw new Error('Wisp relay URL changed during initialization.');
     }
-    cachedTransport = transport;
-    return transport;
+    throw lastErr instanceof Error ? lastErr : new Error('Failed to connect to any Wisp relay.');
   })();
 
   inflightInit = initPromise;

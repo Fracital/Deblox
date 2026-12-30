@@ -81,8 +81,60 @@ test('toWispWsUrl converts http/https schemes and enforces trailing slash', () =
   assert.equal(toWispWsUrl('https://anura.pro'), 'wss://anura.pro/');
   assert.equal(toWispWsUrl('http://localhost:8080/wisp'), 'ws://localhost:8080/wisp/');
   assert.equal(toWispWsUrl('wss://holywisp.fracit.al'), 'wss://holywisp.fracit.al/');
-  assert.equal(toWispWsUrl(''), 'wss://anura.pro/');
-  assert.equal(toWispWsUrl('ftp://invalid.example.com'), 'wss://anura.pro/');
+  assert.equal(toWispWsUrl(''), 'wss://holywisp.fracit.al/');
+  assert.equal(toWispWsUrl('ftp://invalid.example.com'), 'wss://holywisp.fracit.al/');
+});
+
+test('omni-bundle skips Filters sort and returns mapped real game sorts', async () => {
+  const mockFetch = async (url) => {
+    if (url.includes('/explore-api/v1/get-sorts')) {
+      return new Response(
+        JSON.stringify({
+          sorts: [
+            { contentType: 'Filters', sortId: 'filters_v5', sortDisplayName: '', games: [] },
+            {
+              contentType: 'Games',
+              sortId: 'top-playing-now',
+              sortDisplayName: 'Top Playing Now',
+              games: [
+                {
+                  universeId: 9001,
+                  rootPlaceId: 9002,
+                  name: 'Live Game',
+                  playerCount: 12345,
+                  totalUpVotes: 90,
+                  totalDownVotes: 10,
+                  creatorName: 'Creator',
+                  creatorId: 1,
+                },
+              ],
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+    if (url.includes('/v1/games/icons')) {
+      return new Response(
+        JSON.stringify({
+          data: [{ targetId: 9001, imageUrl: 'https://tr.rbxcdn.com/mock-icon.png' }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    }
+    return new Response('{}', { status: 404 });
+  };
+
+  const res = await handleServerlessRobloxApi('/roblox/omni-bundle', { method: 'GET' }, mockFetch);
+  assert.ok(res);
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.sorts.length, 1);
+  assert.equal(body.sorts[0].topicId, 'top_playing');
+  assert.equal(body.sorts[0].sort, 'top-playing-now');
+  assert.equal(body.contentMetadata.Game['9002'].playerCount, 12345);
+  assert.equal(body.contentMetadata.Game['9002'].iconUrl, 'https://tr.rbxcdn.com/mock-icon.png');
+  assert.equal(body.contentMetadata.Game['9002'].likeRatio, 90);
 });
 
 test('explore-api sort + icon fetch maps to CatalogHome, CatalogEntries, and Trending shapes', async () => {

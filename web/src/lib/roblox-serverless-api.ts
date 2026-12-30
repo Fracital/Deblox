@@ -329,29 +329,131 @@ function mapCatalogEntryToTrending(entry: CatalogEntry, rank: number, era: Trend
 
 async function fetchExploreSorts(fetchFn: ServerlessFetchFn): Promise<UpstreamSort[]> {
   const sid = getExploreSessionId();
-  const url = `https://apis.roblox.com/explore-api/v1/get-sorts?sessionId=${encodeURIComponent(sid)}`;
-  const data = await fetchJsonCached<{ sorts?: UpstreamSort[] }>('explore:sorts', url, fetchFn);
-  const sorts = Array.isArray(data.sorts) ? data.sorts : [];
-  // If sorts lack inline games, hydrate the first sort with get-sort-content.
-  if (sorts.length > 0 && !sorts.some((s) => Array.isArray(s.games) && s.games.length > 0)) {
-    const firstId = sorts[0].sortId;
-    if (firstId) {
+  const url = `https://apis.roblox.com/explore-api/v1/get-sorts?sessionId=${encodeURIComponent(sid)}&device=computer&country=all`;
+  const data = await fetchJsonCached<{ sorts?: Array<UpstreamSort & { contentType?: string }> }>(
+    'explore:sorts',
+    url,
+    fetchFn,
+  );
+  const rawSorts = Array.isArray(data.sorts) ? data.sorts : [];
+  const gameSorts: UpstreamSort[] = rawSorts.filter(
+    (s) => s.contentType === 'Games' || (Array.isArray(s.games) && s.games.length > 0),
+  );
+  // Hydrate any game sort missing inline games via get-sort-content.
+  await Promise.all(
+    gameSorts.map(async (s, idx) => {
+      if (Array.isArray(s.games) && s.games.length > 0) return;
+      if (!s.sortId) return;
       try {
-        const contentUrl = `https://apis.roblox.com/explore-api/v1/get-sort-content?sessionId=${encodeURIComponent(sid)}&sortId=${encodeURIComponent(firstId)}`;
+        const contentUrl = `https://apis.roblox.com/explore-api/v1/get-sort-content?sessionId=${encodeURIComponent(sid)}&sortId=${encodeURIComponent(s.sortId)}&device=computer&country=all`;
         const content = await fetchJsonCached<{ games?: UpstreamSortGame[] }>(
-          `explore:sort:${firstId}`,
+          `explore:sort:${s.sortId}`,
           contentUrl,
           fetchFn,
         );
         if (Array.isArray(content.games)) {
-          sorts[0] = { ...sorts[0], games: content.games };
+          gameSorts[idx] = { ...s, games: content.games };
         }
       } catch {
         // leave sort empty if sort content fails
       }
+    }),
+  );
+  return gameSorts;
+}
+
+const UPSTREAM_SORT_ALIASES: Record<string, string> = {
+  'top-trending': 'recommended',
+  'top-playing-now': 'top_playing',
+  'fun-with-friends': 'top_rated',
+  'up-and-coming': 'up_and_coming',
+  'top-revisited': 'continue',
+};
+
+async function handleOmniBundle(fetchFn: ServerlessFetchFn): Promise<Response> {
+  const sorts = await fetchExploreSorts(fetchFn);
+  const allGames: UpstreamSortGame[] = [];
+  for (const s of sorts) {
+    for (const g of s.games || []) {
+      allGames.push(g);
     }
   }
-  return sorts;
+  const iconMap = await fetchGameIcons(
+    allGames.map((g) => Number(g.universeId || 0)),
+    fetchFn,
+  );
+  const gameMeta: Record<string, Record<string, unknown>> = {};
+  const mappedSorts: Array<Record<string, unknown>> = [];
+
+  for (const s of sorts) {
+    const rawId = String(s.sortId || 'popular');
+    const mappedId = UPSTREAM_SORT_ALIASES[rawId] || rawId;
+    const recommendationList: Array<{ contentType: string; contentId: number; contentStringId: string }> = [];
+    for (const g of s.games || []) {
+      const placeId = Number(g.rootPlaceId || g.universeId || 0);
+      const universeId = Number(g.universeId || 0);
+      if (placeId <= 0) continue;
+      const key = String(placeId);
+      if (!gameMeta[key]) {
+        const up = Number(g.totalUpVotes || 0);
+        const down = Number(g.totalDownVotes || 0);
+        const totalVotes = up + down;
+        const iconUrl = iconMap.get(universeId) || '';
+        gameMeta[key] = {
+          universeId,
+          rootPlaceId: placeId,
+          placeId,
+          name: String(g.name || `Experience ${placeId}`),
+          creator: String(g.creatorName || 'Roblox'),
+          creatorUserId: Number(g.creatorId || 0),
+          era: 'all',
+          year: 0,
+          genre: String(g.genre || g.genreL1 || 'All'),
+          description: String(g.description || ''),
+          playerCount: Number(g.playerCount || 0),
+          visits: Number(g.visits || 0),
+          totalUpVotes: up,
+          totalDownVotes: down,
+          favoritesCount: 0,
+          maxPlayers: Number(g.maxPlayers || 50),
+          likeRatio: totalVotes > 0 ? Math.round((up / totalVotes) * 100) : null,
+          iconUrl,
+          thumbnailUrl: iconUrl,
+          hasUncopylocked: false,
+          isSponsored: Boolean(g.isSponsored),
+        };
+      }
+      recommendationList.push({
+        contentType: 'Game',
+        contentId: placeId,
+        contentStringId: key,
+      });
+    }
+    const topic = String(s.sortDisplayName || s.topic || rawId);
+    mappedSorts.push({
+      topic,
+      topicId: mappedId,
+      sort: rawId,
+      treatmentType: 'Carousel',
+      recommendationList,
+      nextPageTreatmentType: null,
+      numberOfRows: 1,
+    });
+  }
+
+  return jsonResponse({
+    pageType: 'Home',
+    requestId: getExploreSessionId(),
+    generatedAt: Date.now(),
+    sorts: mappedSorts,
+    contentMetadata: {
+      Game: gameMeta,
+    },
+    activeRooms: [],
+    user: null,
+    nextPageToken: null,
+    isSessionExpired: false,
+  });
 }
 
 async function handleCatalogHome(fetchFn: ServerlessFetchFn): Promise<Response> {
@@ -706,6 +808,9 @@ export async function handleServerlessRobloxApi(
     }
 
     // Discovery / Home / Trending / Catalog Entries
+    if (pathname === '/roblox/omni-bundle') {
+      return await handleOmniBundle(fetchFn);
+    }
     if (pathname === '/roblox/catalog/home') {
       return await handleCatalogHome(fetchFn);
     }

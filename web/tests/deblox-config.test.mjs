@@ -80,7 +80,7 @@ test.after(() => {
 test('returns defaults when no overrides are set', () => {
   const cfg = getDebloxConfig();
   assert.equal(cfg.mode, 'serverless');
-  assert.equal(cfg.wispRelayUrl, 'https://anura.pro/');
+  assert.equal(cfg.wispRelayUrl, 'https://holywisp.fracit.al/');
   assert.equal(cfg.backendUrl, '');
   assert.deepEqual(cfg.presets, {
     robloxInNet: 'https://roblox.in.net',
@@ -88,7 +88,7 @@ test('returns defaults when no overrides are set', () => {
     fracital: 'https://fracit.al',
   });
   assert.equal(resolveApiUrl('/roblox/account/session'), '/roblox/account/session');
-  assert.equal(resolveWispRelayUrl(), 'https://anura.pro/');
+  assert.equal(resolveWispRelayUrl(), 'https://holywisp.fracit.al/');
   assert.equal(resolveAuthMode(), 'upstream-wisp');
 });
 
@@ -165,10 +165,14 @@ test('rejects invalid URL schemes and falls back safely', () => {
   };
   const cfg = getDebloxConfig();
   assert.equal(cfg.backendUrl, '');
-  assert.equal(cfg.wispRelayUrl, 'https://anura.pro/');
+  assert.equal(cfg.wispRelayUrl, 'https://holywisp.fracit.al/');
 
   globalThis.window.location.search = '?backend=javascript:alert(1)&wisp=data:text/plain,hi';
   const cfg2 = getDebloxConfig();
   assert.equal(cfg2.backendUrl, '');
-  assert.equal(cfg2.wispRelayUrl, 'https://anura.pro/');
+  assert.equal(cfg2.wispRelayUrl, 'https://holywisp.fracit.al/');
+
+  globalThis.window.__DEBLOX_CONFIG__ = { wispRelayUrl: 'https://anura.pro/' };
+  globalThis.window.location.search = '';
+  assert.equal(getDebloxConfig().wispRelayUrl, 'https://holywisp.fracit.al/');
 });

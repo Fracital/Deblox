@@ -5,19 +5,8 @@ const sections = [
   { id: 'trending', title: 'Top Trending', subtitle: '', href: '/charts?sort=trending' },
   { id: 'up_and_coming', title: 'Up-and-Coming', subtitle: '', href: '/charts?sort=up_and_coming' },
   { id: 'most_playing', title: 'Top Playing Now', subtitle: 'Results for all devices and locations', href: '/charts?sort=most_playing' },
-  { id: 'era_2006_2010', title: 'Era 2006-2010', subtitle: 'Classic brickbattle and early Roblox places', href: '/charts?sort=top_visits&era=2006-2010' },
-  { id: 'era_2011_2014', title: 'Era 2011-2014', subtitle: 'Golden era front-page favorites', href: '/charts?sort=top_visits&era=2011-2014' },
   { id: 'top_rated', title: 'Fun with Friends', subtitle: '', href: '/charts?sort=top_rated' },
   { id: 'top_visits', title: 'Top Revisited', subtitle: '', href: '/charts?sort=top_visits' },
-];
-
-const eras = [
-  { id: 'all', label: 'All Eras' },
-  { id: '2006-2010', label: '2006-2010' },
-  { id: '2011-2014', label: '2011-2014' },
-  { id: '2015-2018', label: '2015-2018' },
-  { id: '2019-2022', label: '2019-2022' },
-  { id: '2023-2026', label: '2023-2026' },
 ];
 
 const devices = [
@@ -86,30 +75,6 @@ const countries = [
               <li>
                 <button type="button" class="rbx-charts-menu-item" role="option" data-value={c.id} data-label={c.label} aria-selected={c.id === 'us' ? 'true' : 'false'}>
                   {c.label}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div class="rbx-charts-dropdown" data-dropdown="era">
-          <button
-            id="charts-era-btn"
-            type="button"
-            class="rbx-charts-pill"
-            aria-haspopup="listbox"
-            aria-expanded="false"
-            aria-controls="charts-era-menu"
-          >
-            <span id="charts-era-label">All Eras</span>
-            <svg class="rbx-charts-caret" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M4.2 6.2L8 10l3.8-3.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </button>
-          <ul id="charts-era-menu" class="rbx-charts-menu" role="listbox" aria-label="Era" hidden>
-            {eras.map((e) => (
-              <li>
-                <button type="button" class="rbx-charts-menu-item" role="option" data-value={e.id} data-label={e.label} aria-selected={e.id === 'all' ? 'true' : 'false'}>
-                  {e.label}
                 </button>
               </li>
             ))}
@@ -781,14 +746,11 @@ const countries = [
       { id: 'trending', title: 'Top Trending', sort: 'trending', eraOverride: null, fallbackSort: 'curated' },
       { id: 'up_and_coming', title: 'Up-and-Coming', sort: 'up_and_coming', eraOverride: null, fallbackSort: 'updated' },
       { id: 'most_playing', title: 'Top Playing Now', sort: 'most_playing', eraOverride: null, fallbackSort: 'popular' },
-      { id: 'era_2006_2010', title: 'Era 2006-2010', sort: 'top_visits', eraOverride: '2006-2010', fallbackSort: 'popular' },
-      { id: 'era_2011_2014', title: 'Era 2011-2014', sort: 'top_visits', eraOverride: '2011-2014', fallbackSort: 'popular' },
       { id: 'top_rated', title: 'Fun with Friends', sort: 'top_rated', eraOverride: null, fallbackSort: 'top_rated' },
       { id: 'top_visits', title: 'Top Revisited', sort: 'top_visits', eraOverride: null, fallbackSort: 'popular' },
     ];
 
     const VALID_SORTS = new Set<string>(['trending', 'up_and_coming', 'most_playing', 'top_rated', 'top_visits']);
-    const VALID_ERAS = new Set<string>(['all', '2006-2010', '2011-2014', '2015-2018', '2019-2022', '2023-2026']);
     const FALLBACK_SORT_MAP = new Map<string, string>(SECTION_META.map((s) => [s.sort, s.fallbackSort]));
     const TITLE_MAP = new Map<string, string>(SECTION_META.map((s) => [s.id, s.title]));
 
@@ -1199,16 +1161,13 @@ const countries = [
     }
 
     function getActiveEra(): TrendingEra {
-      const raw = new URLSearchParams(window.location.search).get('era') || 'all';
-      return (VALID_ERAS.has(raw) ? raw : 'all') as TrendingEra;
+      return 'all';
     }
 
     function updateFilterSubtitles(): void {
       const deviceLabel = document.getElementById('charts-device-label')?.textContent?.trim() || 'Computer';
       const countryLabel = document.getElementById('charts-country-label')?.textContent?.trim() || 'United States';
-      const era = getActiveEra();
       const parts = [`${deviceLabel}`, countryLabel];
-      if (era !== 'all') parts.push(`Era ${era}`);
       const mostPlayingSubtitle = document.querySelector<HTMLElement>(
         '.rbx-charts-shelf[data-sort="most_playing"] .rbx-charts-shelf-subtitle',
       );
@@ -1502,13 +1461,6 @@ const countries = [
 
     initDropdown('device', 'charts-device-btn', 'charts-device-menu', 'charts-device-label', 'device', onFilterChange);
     initDropdown('country', 'charts-country-btn', 'charts-country-menu', 'charts-country-label', 'country', onFilterChange);
-    initDropdown('era', 'charts-era-btn', 'charts-era-menu', 'charts-era-label', 'era', () => {
-      if (expandedReload) {
-        expandedReload();
-      } else {
-        void loadCarousels();
-      }
-    });
     wireCarouselButtons();
 
     const params = new URLSearchParams(window.location.search);

@@ -90,29 +90,8 @@ import Shell from '../layouts/Shell.astro';
 
     <section class="rbx-home-section">
       <div class="rbx-home-section-head">
-        <h2 class="rbx-home-section-title">Classic 2006-2014</h2>
-        <a id="home-classic-see-all" href="/charts?era=2006-2010" class="rbx-home-see-all">See All</a>
-      </div>
-      <div id="home-classic-bar" class="rbx-era-bar" role="group" aria-label="Filter classic experiences by era">
-        <button type="button" class="rbx-era-pill" data-classic-era="classic" aria-pressed="true">All 2006-2014</button>
-        <button type="button" class="rbx-era-pill" data-classic-era="2006-2010" aria-pressed="false">2006-2010</button>
-        <button type="button" class="rbx-era-pill" data-classic-era="2011-2014" aria-pressed="false">2011-2014</button>
-      </div>
-      <div id="home-classic-grid" class="rbx-home-track">
-        {Array.from({ length: 8 }).map(() => (
-          <div class="rbx-home-skeleton-card" aria-hidden="true">
-            <div class="rbx-home-skeleton-thumb"></div>
-            <div class="rbx-home-skeleton-line"></div>
-            <div class="rbx-home-skeleton-line rbx-home-skeleton-line--short"></div>
-          </div>
-        ))}
-      </div>
-    </section>
-
-    <section class="rbx-home-section">
-      <div class="rbx-home-section-head">
         <h2 class="rbx-home-section-title">Up-and-Coming</h2>
-        <a href="/charts?tab=up_and_coming" class="rbx-home-see-all">See All</a>
+        <a href="/charts?sort=up_and_coming" class="rbx-home-see-all">See All</a>
       </div>
       <div id="home-upcoming-grid" class="rbx-home-track">
         {Array.from({ length: 8 }).map(() => (
@@ -122,16 +101,6 @@ import Shell from '../layouts/Shell.astro';
             <div class="rbx-home-skeleton-line rbx-home-skeleton-line--short"></div>
           </div>
         ))}
-      </div>
-    </section>
-
-    <section class="rbx-home-section">
-      <div class="rbx-home-section-head">
-        <h2 class="rbx-home-section-title">All Playable Experiences (<span id="home-all-count">0</span>)</h2>
-        <a href="/charts?tab=trending" class="rbx-home-see-all">See All</a>
-      </div>
-      <div id="home-all-grid" class="rbx-item-grid" style="margin-bottom:20px">
-        <div style="grid-column:1/-1;color:var(--rbx-text-muted)">Loading playable experiences...</div>
       </div>
     </section>
   </div>
@@ -588,9 +557,7 @@ import Shell from '../layouts/Shell.astro';
     const localStatsByPlaceId = new Map<number, CatalogEntry>();
     const livePlayersByPlace = new Map<string, number>();
     let lastOmniBundle: OmniBundleResponse | null = null;
-    let classic2006: ExpCardData[] = [];
-    let classic2011: ExpCardData[] = [];
-    let allPlayableCache: ExpCardData[] = [];
+    let allExperiencesCache: ExpCardData[] = [];
 
     const livePlaceKeys = new Set<string>();
 
@@ -688,9 +655,9 @@ import Shell from '../layouts/Shell.astro';
         placeFile: local?.placeFile || card.placeFile,
         iconUrl: card.iconUrl || pickLocalUrl(local?.thumbnail),
         thumbUrl: card.thumbUrl || pickLocalUrl(local?.thumbnail),
-        ratingPct: hasLocalVotes ? votePercent(localUpvotes, localDownvotes) : null,
-        playing: liveFromRooms > 0 ? liveFromRooms : 0,
-        visits: localVisits > 0 ? localVisits : 0,
+        ratingPct: hasLocalVotes ? votePercent(localUpvotes, localDownvotes) : card.ratingPct,
+        playing: liveFromRooms > 0 ? liveFromRooms : card.playing,
+        visits: localVisits > 0 ? localVisits : card.visits,
         localVisits,
         localUpvotes,
         localDownvotes,
@@ -701,8 +668,7 @@ import Shell from '../layouts/Shell.astro';
 
     function localWeight(card: ExpCardData): number {
       return (
-        (isPlayableCard(card) ? 1000000 : 0) +
-        card.playing * 10000 +
+        card.playing * 10 +
         card.localVisits * 1000 +
         card.localUpvotes * 2500 -
         card.localDownvotes * 1000 +
@@ -733,6 +699,13 @@ import Shell from '../layouts/Shell.astro';
     function fromOmniGame(g: OmniGameMeta): ExpCardData {
       const iconUrl = pickLocalUrl(g.iconUrl, g.thumbnailUrl);
       const thumbUrl = pickLocalUrl(g.thumbnailUrl, g.iconUrl);
+      const votesTotal = (g.totalUpVotes || 0) + (g.totalDownVotes || 0);
+      const ratingPct =
+        typeof g.likeRatio === 'number' && Number.isFinite(g.likeRatio)
+          ? Math.round(g.likeRatio)
+          : votesTotal > 0
+            ? votePercent(g.totalUpVotes || 0, g.totalDownVotes || 0)
+            : null;
       return applyLiveStats({
         idKey: String(g.placeId),
         href: `/games/${encodeURIComponent(String(g.placeId))}`,
@@ -740,9 +713,9 @@ import Shell from '../layouts/Shell.astro';
         creator: g.creator || 'Deblox',
         iconUrl,
         thumbUrl,
-        ratingPct: null,
-        playing: 0,
-        visits: 0,
+        ratingPct,
+        playing: Number.isFinite(g.playerCount) ? Math.max(0, g.playerCount) : 0,
+        visits: Number.isFinite(g.visits) ? Math.max(0, g.visits) : 0,
         localVisits: 0,
         localUpvotes: 0,
         localDownvotes: 0,
@@ -754,6 +727,13 @@ import Shell from '../layouts/Shell.astro';
     function fromTrending(entry: TrendingEntry): ExpCardData {
       const iconUrl = pickLocalUrl(entry.iconUrl, entry.thumbnailUrl);
       const thumbUrl = pickLocalUrl(entry.thumbnailUrl, entry.iconUrl);
+      const votesTotal = (entry.upvotes || 0) + (entry.downvotes || 0);
+      const ratingPct =
+        typeof entry.likeRatio === 'number' && Number.isFinite(entry.likeRatio)
+          ? Math.round(entry.likeRatio)
+          : votesTotal > 0
+            ? votePercent(entry.upvotes || 0, entry.downvotes || 0)
+            : null;
       return applyLiveStats({
         idKey: String(entry.placeId),
         href: `/games/${encodeURIComponent(String(entry.placeId))}`,
@@ -761,9 +741,9 @@ import Shell from '../layouts/Shell.astro';
         creator: entry.creator || 'Deblox',
         iconUrl,
         thumbUrl,
-        ratingPct: null,
-        playing: 0,
-        visits: 0,
+        ratingPct,
+        playing: typeof entry.playing === 'number' && Number.isFinite(entry.playing) ? Math.max(0, entry.playing) : 0,
+        visits: typeof entry.visits === 'number' && Number.isFinite(entry.visits) ? Math.max(0, entry.visits) : 0,
         localVisits: 0,
         localUpvotes: 0,
         localDownvotes: 0,
@@ -781,6 +761,8 @@ import Shell from '../layouts/Shell.astro';
       const localDownvotes = entry.localDownvotes ?? 0;
       const localFavorites = entry.localFavorites ?? 0;
       const localFollowers = entry.localFollowers ?? 0;
+      const up = localUpvotes > 0 || localDownvotes > 0 ? localUpvotes : entry.upvotes || 0;
+      const down = localUpvotes > 0 || localDownvotes > 0 ? localDownvotes : entry.downvotes || 0;
       return applyLiveStats({
         idKey: String(entry.placeId),
         href: `/games/${encodeURIComponent(String(entry.placeId))}`,
@@ -789,9 +771,9 @@ import Shell from '../layouts/Shell.astro';
         placeFile: entry.placeFile,
         iconUrl,
         thumbUrl,
-        ratingPct: localUpvotes + localDownvotes > 0 ? votePercent(localUpvotes, localDownvotes) : null,
-        playing: 0,
-        visits: localVisits,
+        ratingPct: up + down > 0 ? votePercent(up, down) : null,
+        playing: typeof entry.activePlayers === 'number' && Number.isFinite(entry.activePlayers) ? Math.max(0, entry.activePlayers) : 0,
+        visits: localVisits > 0 ? localVisits : entry.visits || 0,
         localVisits,
         localUpvotes,
         localDownvotes,
@@ -900,131 +882,16 @@ import Shell from '../layouts/Shell.astro';
       const grid = document.getElementById(gridId);
       if (!grid) return;
       if (!cards.length) {
-        grid.innerHTML = `<div style="color:var(--rbx-text-muted);font-size:14px;padding:12px 0">No playable experiences available right now.</div>`;
+        grid.innerHTML = `<div style="color:var(--rbx-text-muted);font-size:14px;padding:12px 0">Unable to load experiences right now.</div>`;
         return;
       }
       grid.innerHTML = cards.map((c, idx) => renderExpCard(c, idx < eagerCount)).join('');
-    }
-
-    function renderClassicShelf(mode: 'classic' | '2006-2010' | '2011-2014'): void {
-      const grid = document.getElementById('home-classic-grid');
-      if (!grid) return;
-      const seeAll = document.getElementById('home-classic-see-all') as HTMLAnchorElement | null;
-      if (seeAll) {
-        seeAll.href = mode === '2011-2014' ? '/charts?era=2011-2014' : '/charts?era=2006-2010';
-      }
-      let items: ExpCardData[] = [];
-      if (mode === '2006-2010') {
-        items = classic2006;
-      } else if (mode === '2011-2014') {
-        items = classic2011;
-      } else {
-        const interleaved: ExpCardData[] = [];
-        const maxLen = Math.max(classic2006.length, classic2011.length);
-        for (let i = 0; i < maxLen; i++) {
-          if (classic2006[i]) interleaved.push(classic2006[i]!);
-          if (classic2011[i]) interleaved.push(classic2011[i]!);
-        }
-        items = mergeUnique([interleaved], 64);
-      }
-      let playableClassic = playableOnly(sortByLocalWeight(items)).slice(0, 24);
-      if (!playableClassic.length && allPlayableCache.length) {
-        playableClassic =
-          mode === '2006-2010'
-            ? allPlayableCache.slice(0, 24)
-            : mode === '2011-2014'
-              ? rotateCards(allPlayableCache, 2).slice(0, 24)
-              : rotateCards(allPlayableCache, 3).slice(0, 24);
-      }
-      renderShelfCards('home-classic-grid', playableClassic, 8);
-      grid.scrollLeft = 0;
-      refreshCarouselButtons();
-    }
-
-    function playableOnly(cards: ExpCardData[]): ExpCardData[] {
-      return cards.filter(isPlayableCard);
     }
 
     function rotateCards(cards: ExpCardData[], offset: number): ExpCardData[] {
       if (cards.length <= 1) return cards;
       const n = offset % cards.length;
       return [...cards.slice(n), ...cards.slice(0, n)];
-    }
-
-    let allPlayableLoaded = false;
-
-    function renderAllPlayableGrid(): void {
-      if (allPlayableLoaded) return;
-      const grid = document.getElementById('home-all-grid');
-      if (!grid) return;
-      const seen = new Set<string>();
-      const cards: ExpCardData[] = [];
-      for (const card of allPlayableCache) {
-        const key = card.idKey || card.href;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        cards.push(card);
-      }
-      const countEl = document.getElementById('home-all-count');
-      if (countEl) countEl.textContent = String(cards.length);
-      if (!cards.length) {
-        grid.innerHTML = `<div style="grid-column:1/-1;color:var(--rbx-text-muted)">No playable experiences staged yet.</div>`;
-        return;
-      }
-      grid.innerHTML = cards.map((c, idx) => renderExpCard(c, idx < 12)).join('');
-    }
-
-    async function loadAllPlayable(): Promise<void> {
-      const grid = document.getElementById('home-all-grid');
-      if (!grid) return;
-      const staged = new Set<string>();
-      for (const k of livePlaceKeys) staged.add(k);
-      try {
-        let cursor: string | undefined;
-        const collected: CatalogEntry[] = [];
-        for (let page = 0; page < 40; page++) {
-          const res = await CatalogApi.listEntries({ sort: 'updated', limit: 100, cursor });
-          if (!res || !Array.isArray(res.entries)) break;
-          collected.push(...res.entries);
-          if (!res.hasMore || !res.nextCursor) break;
-          cursor = res.nextCursor;
-        }
-        const cards: ExpCardData[] = [];
-        const seen = new Set<string>();
-        for (const entry of collected) {
-          localStatsByPlaceId.set(entry.placeId, entry);
-          const pk = normalizePlaceKey(entry.placeFile || '');
-          const tk = normalizePlaceKey(entry.title || '');
-          const stagedFile = pk !== '' && pk !== 'baseplate' && staged.has(pk);
-          const stagedTitle = tk !== '' && staged.has(tk);
-          if (!stagedFile && !stagedTitle) continue;
-          if (seen.has(String(entry.placeId))) continue;
-          seen.add(String(entry.placeId));
-          cards.push(fromCatalog(entry));
-        }
-        cards.sort((a, b) => {
-          if (b.playing !== a.playing) return b.playing - a.playing;
-          const ha = a.thumbUrl || a.iconUrl ? 1 : 0;
-          const hb = b.thumbUrl || b.iconUrl ? 1 : 0;
-          if (ha !== hb) return hb - ha;
-          if ((b.visits || 0) !== (a.visits || 0)) return (b.visits || 0) - (a.visits || 0);
-          return a.title.localeCompare(b.title);
-        });
-        if (!cards.length) {
-          renderAllPlayableGrid();
-          return;
-        }
-        allPlayableLoaded = true;
-        const countEl = document.getElementById('home-all-count');
-        if (countEl) countEl.textContent = String(cards.length);
-        grid.innerHTML = cards.map((c, idx) => renderExpCard(c, idx < 12)).join('');
-      } catch {
-        if (!allPlayableCache.length) {
-          grid.innerHTML = `<div style="grid-column:1/-1;color:var(--rbx-text-muted)">Could not load playable experiences.</div>`;
-        } else {
-          renderAllPlayableGrid();
-        }
-      }
     }
 
     function renderFromOmniBundle(bundle: OmniBundleResponse): void {
@@ -1035,51 +902,23 @@ import Shell from '../layouts/Shell.astro';
       const playing = getOmniSortGames(bundle, 'top_playing').map(fromOmniGame);
       const rated = getOmniSortGames(bundle, 'top_rated').map(fromOmniGame);
       const upcoming = getOmniSortGames(bundle, 'up_and_coming').map(fromOmniGame);
-      classic2006 = getOmniSortGames(bundle, 'classic_2006_2010').map(fromOmniGame);
-      classic2011 = getOmniSortGames(bundle, 'classic_2011_2014').map(fromOmniGame);
 
-      const allPlayable = playableOnly(
-        sortByLocalWeight(
-          mergeUnique([localEntries, cont, rec, playing, rated, upcoming, classic2006, classic2011], 200),
-        ),
+      allExperiencesCache = mergeUnique([cont, rec, playing, rated, upcoming, localEntries], 200);
+      const byRating = [...allExperiencesCache].sort(
+        (a, b) => (b.ratingPct ?? -1) - (a.ratingPct ?? -1) || b.playing - a.playing,
       );
-      allPlayableCache = allPlayable;
-      const byRating = [...allPlayable].sort(
-        (a, b) => (b.ratingPct ?? -1) - (a.ratingPct ?? -1) || b.localFavorites - a.localFavorites,
-      );
-      const byTitle = [...allPlayable].sort((a, b) => a.title.localeCompare(b.title));
 
-      const continueCards = mergeUnique(
-        [playableOnly(sortByLocalWeight(cont)), allPlayable],
-        24,
-      );
-      const recommendedCards = mergeUnique(
-        [playableOnly(sortByLocalWeight(rec)), rotateCards(allPlayable, 1)],
-        24,
-      );
-      const playingCards = mergeUnique(
-        [playableOnly(sortByLocalWeight(playing)), rotateCards(allPlayable, 2)],
-        24,
-      );
-      const ratedCards = mergeUnique(
-        [playableOnly(sortByLocalWeight(rated)), byRating],
-        24,
-      );
-      const upcomingCards = mergeUnique(
-        [playableOnly(sortByLocalWeight(upcoming)), rotateCards(byTitle, 1)],
-        24,
-      );
+      const continueCards = mergeUnique([cont, allExperiencesCache], 24);
+      const recommendedCards = mergeUnique([rec, allExperiencesCache], 24);
+      const playingCards = mergeUnique([playing, rotateCards(allExperiencesCache, 2)], 24);
+      const ratedCards = mergeUnique([rated, byRating], 24);
+      const upcomingCards = mergeUnique([upcoming, rotateCards(allExperiencesCache, 4)], 24);
 
       renderShelfCards('home-continue-grid', continueCards, 8);
       renderShelfCards('home-recommended-grid', recommendedCards, 8);
       renderShelfCards('home-playing-grid', playingCards, 0);
       renderShelfCards('home-rated-grid', ratedCards, 0);
-
-      renderClassicShelf('classic');
-
       renderShelfCards('home-upcoming-grid', upcomingCards, 0);
-
-      renderAllPlayableGrid();
       refreshCarouselButtons();
     }
 
@@ -1217,7 +1056,6 @@ import Shell from '../layouts/Shell.astro';
       }
       if (placesRes.status === 'fulfilled') {
         absorbLivePlaces(placesRes.value.places || []);
-        void loadAllPlayable();
       }
 
       const bundle = bundleRes.status === 'fulfilled' ? bundleRes.value : lastOmniBundle;
@@ -1225,27 +1063,21 @@ import Shell from '../layouts/Shell.astro';
         renderFromOmniBundle(bundle);
       } else {
         // Fallback when omni-bundle endpoint is not mounted
-        const [omniRes, trendAllRes, playingRes, ratedRes, upcomingRes, era06Res, era11Res] =
+        const [omniRes, trendAllRes, playingRes, ratedRes, upcomingRes] =
           await Promise.allSettled([
             Wave3Api.catalogHome(),
             TrendingApi.query({ era: 'all', sort: 'trending', page: 1, limit: 48 }),
             TrendingApi.query({ era: 'all', sort: 'most_playing', page: 1, limit: 24 }),
             TrendingApi.query({ era: 'all', sort: 'top_rated', page: 1, limit: 24 }),
             TrendingApi.query({ era: 'all', sort: 'up_and_coming', page: 1, limit: 24 }),
-            TrendingApi.query({ era: '2006-2010', sort: 'trending', page: 1, limit: 18 }),
-            TrendingApi.query({ era: '2011-2014', sort: 'trending', page: 1, limit: 18 }),
           ]);
 
         const trendAll = trendAllRes.status === 'fulfilled' ? trendAllRes.value.entries || [] : [];
         const trendPlaying = playingRes.status === 'fulfilled' ? playingRes.value.entries || [] : [];
         const trendRated = ratedRes.status === 'fulfilled' ? ratedRes.value.entries || [] : [];
         const trendUpcoming = upcomingRes.status === 'fulfilled' ? upcomingRes.value.entries || [] : [];
-        const rawEra06 = era06Res.status === 'fulfilled' ? era06Res.value.entries || [] : [];
-        const rawEra11 = era11Res.status === 'fulfilled' ? era11Res.value.entries || [] : [];
-        classic2006 = rawEra06.map(fromTrending);
-        classic2011 = rawEra11.map(fromTrending);
 
-        for (const list of [trendAll, trendPlaying, trendRated, trendUpcoming, rawEra06, rawEra11]) {
+        for (const list of [trendAll, trendPlaying, trendRated, trendUpcoming]) {
           for (const item of list) {
             if (!trendingByPlaceId.has(item.placeId)) {
               trendingByPlaceId.set(item.placeId, item);
@@ -1263,57 +1095,33 @@ import Shell from '../layouts/Shell.astro';
         };
 
         const localEntries = Array.from(localStatsByPlaceId.values()).map(fromCatalog);
-        allPlayableCache = playableOnly(sortByLocalWeight(mergeUnique([localEntries, trendAll.map(fromTrending)], 200)));
-        const continueCards = playableOnly(
-          sortByLocalWeight(
-            mergeUnique(
-              [
-                localEntries,
-                shelfEntries('favorites'),
-                shelfEntries('continue'),
-                trendAll.map(fromTrending),
-                trendPlaying.map(fromTrending),
-                trendRated.map(fromTrending),
-              ],
-              200,
-            ),
-          ),
-        ).slice(0, 24);
-
-        const recommendedCards = playableOnly(
-          sortByLocalWeight(
-            mergeUnique([localEntries, shelfEntries('recommended'), trendAll.map(fromTrending), trendRated.map(fromTrending)], 200),
-          ),
-        ).slice(0, 24);
-
-        const playingCards = playableOnly(
-          sortByLocalWeight(
-            mergeUnique([localEntries, trendPlaying.map(fromTrending), shelfEntries('top_playing'), trendAll.map(fromTrending)], 200),
-          ),
-        ).slice(0, 24);
-
-        const ratedCards = playableOnly(
-          sortByLocalWeight(
-            mergeUnique([localEntries, trendRated.map(fromTrending), shelfEntries('top_rated'), trendAll.map(fromTrending)], 200),
-          ),
-        ).slice(0, 24);
-
-        const upcomingCards = playableOnly(
-          sortByLocalWeight(
-            mergeUnique([localEntries, trendUpcoming.map(fromTrending), trendAll.slice(12).map(fromTrending)], 200),
-          ),
-        ).slice(0, 24);
+        allExperiencesCache = mergeUnique([trendAll.map(fromTrending), localEntries], 200);
+        const continueCards = mergeUnique(
+          [shelfEntries('top-revisited'), shelfEntries('continue'), trendAll.map(fromTrending), localEntries],
+          24,
+        );
+        const recommendedCards = mergeUnique(
+          [shelfEntries('top-trending'), shelfEntries('recommended'), trendAll.map(fromTrending), localEntries],
+          24,
+        );
+        const playingCards = mergeUnique(
+          [trendPlaying.map(fromTrending), shelfEntries('top-playing-now'), shelfEntries('top_playing'), trendAll.map(fromTrending)],
+          24,
+        );
+        const ratedCards = mergeUnique(
+          [trendRated.map(fromTrending), shelfEntries('fun-with-friends'), shelfEntries('top_rated'), trendAll.map(fromTrending)],
+          24,
+        );
+        const upcomingCards = mergeUnique(
+          [trendUpcoming.map(fromTrending), shelfEntries('up-and-coming'), trendAll.slice(12).map(fromTrending)],
+          24,
+        );
 
         renderShelfCards('home-continue-grid', continueCards, 8);
         renderShelfCards('home-recommended-grid', recommendedCards, 0);
         renderShelfCards('home-playing-grid', playingCards, 0);
         renderShelfCards('home-rated-grid', ratedCards, 0);
-
-        renderClassicShelf('classic');
-
         renderShelfCards('home-upcoming-grid', upcomingCards, 0);
-
-        renderAllPlayableGrid();
         refreshCarouselButtons();
       }
 
@@ -1396,15 +1204,6 @@ import Shell from '../layouts/Shell.astro';
     );
 
     window.addEventListener('resize', () => refreshCarouselButtons(), { passive: true });
-
-    document.querySelectorAll<HTMLButtonElement>('#home-classic-bar [data-classic-era]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('#home-classic-bar [data-classic-era]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
-        btn.setAttribute('aria-pressed', 'true');
-        const mode = (btn.dataset.classicEra as 'classic' | '2006-2010' | '2011-2014') || 'classic';
-        renderClassicShelf(mode);
-      });
-    });
 
     void loadHome();
   </script>
