@@ -5,6 +5,7 @@
  * Zero WebKit, Chromium, or Electron dependencies.
  */
 #include "deblox_html.h"
+#include "deblox_thumb3d.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -274,6 +275,77 @@ static int run_self_test(float vw, float vh) {
 	       doc->cmd_count, rects, borders, texts, images, clips);
 
 	dbx_doc_destroy(doc);
+
+	static const char sample_meta_json[] =
+	    "{"
+	    "\"camera\":{\"position\":{\"x\":1.5,\"y\":2.0,\"z\":-4.0},"
+	    "\"direction\":{\"x\":-0.3,\"y\":-0.2,\"z\":0.9},\"fov\":70.0},"
+	    "\"aabb\":{\"min\":{\"x\":-1.0,\"y\":0.0,\"z\":-1.0},"
+	    "\"max\":{\"x\":1.0,\"y\":2.0,\"z\":1.0}},"
+	    "\"mtl\":\"deadbeef01\","
+	    "\"obj\":\"deadbeef02\","
+	    "\"textures\":[\"deadbeef03\"]"
+	    "}";
+	static const char sample_mtl[] =
+	    "newmtl CrownMat\n"
+	    "Kd 0.95 0.78 0.22\n"
+	    "map_Kd deadbeef03\n";
+	static const char sample_obj[] =
+	    "mtllib Crown.mtl\n"
+	    "v -1.0 0.0 0.0\n"
+	    "v 1.0 0.0 0.0\n"
+	    "v 1.0 2.0 0.0\n"
+	    "v -1.0 2.0 0.0\n"
+	    "vt 0.0 0.0\n"
+	    "vt 1.0 0.0\n"
+	    "vt 1.0 1.0\n"
+	    "vt 0.0 1.0\n"
+	    "vn 0.0 0.0 1.0\n"
+	    "usemtl CrownMat\n"
+	    "f 1/1/1 2/2/1 3/3/1 4/4/1\n";
+
+	dbx_thumb3d_mesh mesh;
+	dbx_thumb3d_init(&mesh);
+	if (dbx_thumb3d_parse_meta_json(&mesh.meta, sample_meta_json, sizeof(sample_meta_json) - 1) !=
+	    0) {
+		fprintf(stderr, "FAIL thumb3d: meta json parse error\n");
+		dbx_thumb3d_free(&mesh);
+		return 1;
+	}
+	if (dbx_thumb3d_parse_mtl(&mesh, sample_mtl, sizeof(sample_mtl) - 1) != 0) {
+		fprintf(stderr, "FAIL thumb3d: mtl parse error\n");
+		dbx_thumb3d_free(&mesh);
+		return 1;
+	}
+	if (dbx_thumb3d_parse_obj(&mesh, sample_obj, sizeof(sample_obj) - 1) != 0) {
+		fprintf(stderr, "FAIL thumb3d: obj parse error\n");
+		dbx_thumb3d_free(&mesh);
+		return 1;
+	}
+	if (mesh.vertex_count != 4 || mesh.texcoord_count != 4 || mesh.normal_count != 1 ||
+	    mesh.face_count != 2 || mesh.material_count != 1 || mesh.meta.texture_count != 1) {
+		fprintf(stderr,
+		        "FAIL thumb3d: v=%zu vt=%zu vn=%zu f=%zu mat=%zu tex=%zu\n",
+		        mesh.vertex_count, mesh.texcoord_count, mesh.normal_count, mesh.face_count,
+		        mesh.material_count, mesh.meta.texture_count);
+		dbx_thumb3d_free(&mesh);
+		return 1;
+	}
+	if (!mesh.meta.camera.has_camera || !mesh.meta.aabb.has_aabb ||
+	    fabsf(mesh.meta.camera.fov - 70.0f) > 0.01f ||
+	    fabsf(mesh.meta.aabb.max.y - 2.0f) > 0.01f ||
+	    strcmp(mesh.meta.obj_hash, "deadbeef02") != 0 ||
+	    strcmp(mesh.materials[0].name, "CrownMat") != 0 ||
+	    strcmp(mesh.materials[0].map_kd, "deadbeef03") != 0 ||
+	    mesh.faces[0].material_idx != 0) {
+		fprintf(stderr, "FAIL thumb3d: metadata or material mismatch\n");
+		dbx_thumb3d_free(&mesh);
+		return 1;
+	}
+	printf("PASS thumb3d v=%zu vt=%zu vn=%zu f=%zu mat=%zu tex=%zu fov=%.1f\n",
+	       mesh.vertex_count, mesh.texcoord_count, mesh.normal_count, mesh.face_count,
+	       mesh.material_count, mesh.meta.texture_count, mesh.meta.camera.fov);
+	dbx_thumb3d_free(&mesh);
 	return 0;
 }
 

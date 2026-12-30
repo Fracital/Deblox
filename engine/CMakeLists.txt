@@ -151,6 +151,7 @@ endif()
 if(DEBLOX_BUILD_NATIVE)
     add_executable(deblox-native
         "${DEBLOX_ENGINE_DIR}/src/web_renderer/deblox_html.c"
+        "${DEBLOX_ENGINE_DIR}/src/web_renderer/deblox_thumb3d.c"
         "${DEBLOX_ENGINE_DIR}/src/web_renderer/deblox_native_main.c"
     )
     target_include_directories(deblox-native PRIVATE

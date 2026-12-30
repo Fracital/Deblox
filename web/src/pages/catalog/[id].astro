@@ -205,9 +205,11 @@ const { id } = Astro.params;
 
   <style is:global>
     .rbx-item-detail {
+      max-width: 960px;
+      margin: 0 auto;
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 20px;
     }
 
     .rbx-item-breadcrumb {
@@ -287,29 +289,32 @@ const { id } = Astro.params;
 
     .rbx-item-detail-hero {
       display: grid;
-      grid-template-columns: minmax(280px, 430px) minmax(0, 1fr);
-      gap: 20px;
+      grid-template-columns: minmax(280px, 420px) minmax(0, 1fr);
+      gap: 28px;
       align-items: start;
     }
 
     .rbx-item-preview-card {
-      padding: 12px;
+      padding: 14px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 12px;
+      border-radius: 14px;
     }
 
     .rbx-item-stage-wrap {
       position: relative;
-      border-radius: var(--rbx-radius-md);
+      border-radius: 12px;
       overflow: hidden;
       border: 1px solid var(--rbx-border);
       background: var(--rbx-surface);
+      aspect-ratio: 1 / 1;
+      width: 100%;
     }
 
     .rbx-item-stage {
       width: 100%;
-      height: 360px;
+      height: 100%;
       display: block;
     }
 
@@ -513,7 +518,17 @@ const { id } = Astro.params;
 
     .rbx-item-desc {
       margin: 0;
+      max-height: 220px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      overscroll-behavior: contain;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--rbx-border);
+      background: var(--rbx-surface);
       white-space: pre-wrap;
+      word-break: break-word;
+      overflow-wrap: anywhere;
       color: var(--rbx-text-secondary);
       font-size: 14px;
       line-height: 1.5;
@@ -755,10 +770,12 @@ const { id } = Astro.params;
     @media (max-width: 860px) {
       .rbx-item-detail-hero {
         grid-template-columns: 1fr;
+        gap: 20px;
       }
 
-      .rbx-item-stage {
-        height: 300px;
+      .rbx-item-stage-wrap {
+        max-width: 420px;
+        margin: 0 auto;
       }
     }
 
@@ -1063,6 +1080,8 @@ const { id } = Astro.params;
       subcategory?: string;
       itemType?: string;
       isLimited?: boolean;
+      assetId?: number;
+      thumbUrl?: string;
     }): void {
       if (!stageEl) return;
       if (previewMode === 'avatar') {
@@ -1073,12 +1092,17 @@ const { id } = Astro.params;
       if (tryOnBtn) tryOnBtn.setAttribute('aria-pressed', 'false');
       if (tryOnBtn) tryOnBtn.textContent = 'Try On Avatar';
       if (stageBadge) stageBadge.textContent = item.isLimited ? '3D Limited' : '3D Item';
+      const spec = {
+        ...item,
+        assetId: item.assetId ?? (/^\d+$/.test(item.itemKey) ? Number(item.itemKey) : undefined),
+        thumbUrl: item.thumbUrl ?? (activeItem?.thumbnail && isSafeSameOriginImg(activeItem.thumbnail) ? activeItem.thumbnail : undefined),
+      };
       if (itemPreviewHandle) {
-        itemPreviewHandle.update(item);
+        itemPreviewHandle.update(spec);
         itemPreviewHandle.setAutoRotate(autoRotate);
         return;
       }
-      itemPreviewHandle = mountItemPreview3D(stageEl, item, { autoRotate, showControls: true });
+      itemPreviewHandle = mountItemPreview3D(stageEl, spec, { autoRotate, showControls: true });
     }
 
     function wearKeyOf(entry: unknown): string {

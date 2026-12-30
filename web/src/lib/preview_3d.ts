@@ -19,6 +19,8 @@ import {
   shadeRgb,
 } from './avatar_3d';
 import type { PartDrawCall, RenderMode, RgbColor } from './avatar_3d';
+import { getDebloxConfig } from './deblox-config';
+import { wispFetch } from './wisp-fetch';
 
 /* ============================================================================
  * Public Types
@@ -56,6 +58,52 @@ export interface ItemPreviewSpec {
   color?: string;
   accentColor?: string;
   isLimited?: boolean;
+  assetId?: number;
+  userId?: number;
+  thumbUrl?: string;
+}
+
+export interface RobloxThumb3DVec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface RobloxThumb3DManifest {
+  camera?: {
+    position?: RobloxThumb3DVec3;
+    direction?: RobloxThumb3DVec3;
+    fov?: number;
+  };
+  aabb?: {
+    min?: RobloxThumb3DVec3;
+    max?: RobloxThumb3DVec3;
+  };
+  mtl?: string;
+  obj?: string;
+  textures?: string[];
+}
+
+export interface ParsedObjMaterial {
+  name: string;
+  kd: RgbColor;
+  mapKd: string;
+}
+
+export interface ParsedObjGroup {
+  materialName: string;
+  vertices: Float32Array; // interleaved pos(3), norm(3), uv(2)
+  vertexCount: number;
+}
+
+export interface ParsedThumb3DAsset {
+  manifest: RobloxThumb3DManifest;
+  groups: ParsedObjGroup[];
+  materials: Map<string, ParsedObjMaterial>;
+  textures: Map<string, string>; // hash/name -> object URL or resolved URL
+  objectUrls: string[];
+  center: [number, number, number];
+  radius: number;
 }
 
 export interface ItemPreview3DOptions {
@@ -885,6 +933,665 @@ function renderItem2DFallback(canvas: HTMLCanvasElement, item: ResolvedItem): vo
 }
 
 /* ============================================================================
+ * Modern Roblox 3D Thumbnail Fetching (Wisp) + OBJ/MTL WebGL1 Turntable
+ * ========================================================================== */
+
+const THUMB3D_API_ASSET = 'https://thumbnails.roblox.com/v1/assets-thumbnail-3d';
+const THUMB3D_API_AVATAR = 'https://thumbnails.roblox.com/v1/users/avatar-3d';
+const THUMB2D_API_ASSET = 'https://thumbnails.roblox.com/v1/assets';
+const THUMB2D_API_AVATAR = 'https://thumbnails.roblox.com/v1/users/avatar';
+
+function extractNumericId(spec: ItemPreviewSpec): { assetId?: number; userId?: number } {
+  if (typeof spec.userId === 'number' && Number.isFinite(spec.userId) && spec.userId > 0) {
+    return { userId: Math.floor(spec.userId) };
+  }
+  if (typeof spec.assetId === 'number' && Number.isFinite(spec.assetId) && spec.assetId > 0) {
+    return { assetId: Math.floor(spec.assetId) };
+  }
+  const key = String(spec.itemKey || '').trim();
+  if (/^\d+$/.test(key)) {
+    const id = Number(key);
+    if (Number.isFinite(id) && id > 0) return { assetId: id };
+  }
+  const m = /^(?:Asset|Hat|Accessory|Gear|Head|Shirt|Pants)_(\d+)$/i.exec(key);
+  if (m) {
+    const id = Number(m[1]);
+    if (Number.isFinite(id) && id > 0) return { assetId: id };
+  }
+  return {};
+}
+
+function resolveRbxCdnHashUrl(hashOrUrl: string): string {
+  const trimmed = hashOrUrl.trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://tr.rbxcdn.com/${encodeURIComponent(trimmed)}`;
+}
+
+function resolveRbxCdnBucketUrl(hashOrUrl: string): string {
+  const trimmed = hashOrUrl.trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  let i = 31;
+  for (let idx = 0; idx < trimmed.length; idx++) {
+    i ^= trimmed.charCodeAt(idx);
+  }
+  return `https://t${Math.abs(i) % 8}.rbxcdn.com/${encodeURIComponent(trimmed)}`;
+}
+
+async function fetchRbxCdnResource(hashOrUrl: string, signal?: AbortSignal): Promise<Response | null> {
+  const primary = resolveRbxCdnHashUrl(hashOrUrl);
+  if (!primary) return null;
+  try {
+    const res = await wispFetch(primary, { signal, includeAuth: false });
+    if (res.ok) return res;
+  } catch {
+    if (signal?.aborted) return null;
+  }
+  const secondary = resolveRbxCdnBucketUrl(hashOrUrl);
+  if (secondary && secondary !== primary) {
+    try {
+      const res = await wispFetch(secondary, { signal, includeAuth: false });
+      if (res.ok) return res;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function parseMtlText(text: string): Map<string, ParsedObjMaterial> {
+  const out = new Map<string, ParsedObjMaterial>();
+  let cur: ParsedObjMaterial | null = null;
+  const lines = text.split(/\r?\n/);
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const parts = line.split(/\s+/);
+    const cmd = parts[0];
+    if (cmd === 'newmtl' && parts.length >= 2) {
+      const name = parts.slice(1).join(' ');
+      cur = { name, kd: [0.85, 0.85, 0.85], mapKd: '' };
+      out.set(name, cur);
+    } else if (cur && cmd === 'Kd' && parts.length >= 4) {
+      const r = Number(parts[1]);
+      const g = Number(parts[2]);
+      const b = Number(parts[3]);
+      if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) {
+        cur.kd = [Math.min(1, Math.max(0, r)), Math.min(1, Math.max(0, g)), Math.min(1, Math.max(0, b))];
+      }
+    } else if (cur && cmd === 'map_Kd' && parts.length >= 2) {
+      cur.mapKd = parts[parts.length - 1];
+    }
+  }
+  return out;
+}
+
+function parseObjText(text: string, manifest: RobloxThumb3DManifest): {
+  groups: ParsedObjGroup[];
+  center: [number, number, number];
+  radius: number;
+} {
+  const positions: Array<[number, number, number]> = [];
+  const uvs: Array<[number, number]> = [];
+  const normals: Array<[number, number, number]> = [];
+  const buckets = new Map<string, number[]>();
+  let currentMat = '';
+  let minX = Infinity;
+  let minY = Infinity;
+  let minZ = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let maxZ = -Infinity;
+
+  const getBucket = (mat: string): number[] => {
+    let arr = buckets.get(mat);
+    if (!arr) {
+      arr = [];
+      buckets.set(mat, arr);
+    }
+    return arr;
+  };
+
+  const resolveIdx = (raw: number, len: number): number => {
+    if (!raw || !Number.isFinite(raw)) return -1;
+    const idx = raw > 0 ? raw - 1 : len + raw;
+    return idx >= 0 && idx < len ? idx : -1;
+  };
+
+  const lines = text.split(/\r?\n/);
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const parts = line.split(/\s+/);
+    const cmd = parts[0];
+    if (cmd === 'v' && parts.length >= 4) {
+      const x = Number(parts[1]);
+      const y = Number(parts[2]);
+      const z = Number(parts[3]);
+      if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)) {
+        positions.push([x, y, z]);
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (z < minZ) minZ = z;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+        if (z > maxZ) maxZ = z;
+      }
+    } else if (cmd === 'vt' && parts.length >= 3) {
+      const u = Number(parts[1]);
+      const v = Number(parts[2]);
+      if (Number.isFinite(u) && Number.isFinite(v)) {
+        uvs.push([u, 1 - v]);
+      }
+    } else if (cmd === 'vn' && parts.length >= 4) {
+      const nx = Number(parts[1]);
+      const ny = Number(parts[2]);
+      const nz = Number(parts[3]);
+      if (Number.isFinite(nx) && Number.isFinite(ny) && Number.isFinite(nz)) {
+        normals.push([nx, ny, nz]);
+      }
+    } else if (cmd === 'usemtl' && parts.length >= 2) {
+      currentMat = parts.slice(1).join(' ');
+    } else if (cmd === 'f' && parts.length >= 4) {
+      const corners: Array<{ v: number; vt: number; vn: number }> = [];
+      for (let i = 1; i < parts.length; i++) {
+        const seg = parts[i].split('/');
+        const vi = resolveIdx(Number(seg[0]), positions.length);
+        if (vi < 0) continue;
+        const vti = seg.length > 1 && seg[1] ? resolveIdx(Number(seg[1]), uvs.length) : -1;
+        const vni = seg.length > 2 && seg[2] ? resolveIdx(Number(seg[2]), normals.length) : -1;
+        corners.push({ v: vi, vt: vti, vn: vni });
+      }
+      const bucket = getBucket(currentMat);
+      for (let i = 1; i + 1 < corners.length; i++) {
+        const c0 = corners[0];
+        const c1 = corners[i];
+        const c2 = corners[i + 1];
+        const p0 = positions[c0.v];
+        const p1 = positions[c1.v];
+        const p2 = positions[c2.v];
+        const e1x = p1[0] - p0[0];
+        const e1y = p1[1] - p0[1];
+        const e1z = p1[2] - p0[2];
+        const e2x = p2[0] - p0[0];
+        const e2y = p2[1] - p0[1];
+        const e2z = p2[2] - p0[2];
+        let fnx = e1y * e2z - e1z * e2y;
+        let fny = e1z * e2x - e1x * e2z;
+        let fnz = e1x * e2y - e1y * e2x;
+        const flen = Math.hypot(fnx, fny, fnz) || 1;
+        fnx /= flen;
+        fny /= flen;
+        fnz /= flen;
+
+        for (const c of [c0, c1, c2]) {
+          const pos = positions[c.v];
+          const n = c.vn >= 0 ? normals[c.vn] : [fnx, fny, fnz];
+          const uv = c.vt >= 0 ? uvs[c.vt] : [0, 0];
+          bucket.push(pos[0], pos[1], pos[2], n[0], n[1], n[2], uv[0], uv[1]);
+        }
+      }
+    }
+  }
+
+  const groups: ParsedObjGroup[] = [];
+  for (const [materialName, arr] of buckets.entries()) {
+    if (arr.length === 0) continue;
+    groups.push({
+      materialName,
+      vertices: new Float32Array(arr),
+      vertexCount: arr.length / 8,
+    });
+  }
+
+  let center: [number, number, number] = [0, 0, 0];
+  let radius = 1;
+  if (manifest.aabb?.min && manifest.aabb?.max) {
+    const mn = manifest.aabb.min;
+    const mx = manifest.aabb.max;
+    center = [(mn.x + mx.x) * 0.5, (mn.y + mx.y) * 0.5, (mn.z + mx.z) * 0.5];
+    radius = Math.max(0.25, Math.hypot(mx.x - mn.x, mx.y - mn.y, mx.z - mn.z) * 0.5);
+  } else if (Number.isFinite(minX) && Number.isFinite(maxX)) {
+    center = [(minX + maxX) * 0.5, (minY + maxY) * 0.5, (minZ + maxZ) * 0.5];
+    radius = Math.max(0.25, Math.hypot(maxX - minX, maxY - minY, maxZ - minZ) * 0.5);
+  }
+
+  return { groups, center, radius };
+}
+
+export async function fetchModernThumb2DUrl(
+  target: { assetId?: number; userId?: number },
+  signal?: AbortSignal,
+): Promise<string | null> {
+  try {
+    const url = target.userId
+      ? `${THUMB2D_API_AVATAR}?userIds=${encodeURIComponent(String(target.userId))}&size=420x420&format=Png&isCircular=false`
+      : target.assetId
+        ? `${THUMB2D_API_ASSET}?assetIds=${encodeURIComponent(String(target.assetId))}&returnPolicy=PlaceHolder&size=420x420&format=Png&isCircular=false`
+        : '';
+    if (!url) return null;
+    const res = await wispFetch(url, { signal, includeAuth: false });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { data?: Array<{ state?: string; imageUrl?: string }> };
+    const entry = json?.data?.[0];
+    if (entry && entry.imageUrl && (!entry.state || entry.state === 'Completed')) {
+      return entry.imageUrl;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchModernThumb3D(
+  target: { assetId?: number; userId?: number },
+  signal?: AbortSignal,
+): Promise<ParsedThumb3DAsset | null> {
+  const endpoint = target.userId
+    ? `${THUMB3D_API_AVATAR}?userId=${encodeURIComponent(String(target.userId))}`
+    : target.assetId
+      ? `${THUMB3D_API_ASSET}?assetId=${encodeURIComponent(String(target.assetId))}`
+      : '';
+  if (!endpoint) return null;
+
+  try {
+    const metaRes = await wispFetch(endpoint, { signal, includeAuth: false });
+    if (!metaRes.ok) return null;
+    const metaJson = (await metaRes.json()) as { state?: string; imageUrl?: string };
+    if (!metaJson || !metaJson.imageUrl || (metaJson.state && metaJson.state !== 'Completed')) {
+      return null;
+    }
+
+    const manifestRes = await wispFetch(metaJson.imageUrl, { signal, includeAuth: false });
+    if (!manifestRes.ok) return null;
+    const manifest = (await manifestRes.json()) as RobloxThumb3DManifest;
+    if (!manifest || !manifest.obj) return null;
+
+    const objRes = await fetchRbxCdnResource(manifest.obj, signal);
+    if (!objRes) return null;
+    const objText = await objRes.text();
+
+    let materials = new Map<string, ParsedObjMaterial>();
+    if (manifest.mtl) {
+      const mtlRes = await fetchRbxCdnResource(manifest.mtl, signal);
+      if (mtlRes) {
+        materials = parseMtlText(await mtlRes.text());
+      }
+    }
+
+    const textures = new Map<string, string>();
+    const objectUrls: string[] = [];
+    const texKeys = new Set<string>(manifest.textures || []);
+    for (const mat of materials.values()) {
+      if (mat.mapKd) texKeys.add(mat.mapKd);
+    }
+
+    await Promise.all(
+      Array.from(texKeys).map(async (texKey) => {
+        const texRes = await fetchRbxCdnResource(texKey, signal);
+        if (!texRes) return;
+        try {
+          const blob = await texRes.blob();
+          const objUrl = URL.createObjectURL(blob);
+          objectUrls.push(objUrl);
+          textures.set(texKey, objUrl);
+        } catch {
+          // skip unreadable texture
+        }
+      }),
+    );
+
+    const parsed = parseObjText(objText, manifest);
+    if (parsed.groups.length === 0) {
+      for (const u of objectUrls) URL.revokeObjectURL(u);
+      return null;
+    }
+
+    return {
+      manifest,
+      groups: parsed.groups,
+      materials,
+      textures,
+      objectUrls,
+      center: parsed.center,
+      radius: parsed.radius,
+    };
+  } catch {
+    return null;
+  }
+}
+
+interface ObjViewerHandle {
+  setAutoRotate(enabled: boolean): void;
+  resetCamera(): void;
+  dispose(): void;
+}
+
+function mountObjTurntableViewer(
+  container: HTMLElement,
+  asset: ParsedThumb3DAsset,
+  initialAutoRotate: boolean,
+  background?: string,
+): ObjViewerHandle | null {
+  const canvas = document.createElement('canvas');
+  canvas.style.width = '100%';
+  canvas.style.height = '100%';
+  canvas.style.display = 'block';
+  canvas.style.cursor = 'grab';
+  if (background) canvas.style.background = background;
+
+  const gl = canvas.getContext('webgl', { alpha: true, antialias: true });
+  if (!gl) return null;
+
+  const vsSrc = `
+    attribute vec3 aPos;
+    attribute vec3 aNorm;
+    attribute vec2 aUv;
+    uniform mat4 uMvp;
+    varying vec3 vNorm;
+    varying vec2 vUv;
+    void main() {
+      vNorm = aNorm;
+      vUv = aUv;
+      gl_Position = uMvp * vec4(aPos, 1.0);
+    }
+  `;
+  const fsSrc = `
+    precision mediump float;
+    uniform vec3 uColor;
+    uniform sampler2D uTex;
+    uniform float uHasTex;
+    varying vec3 vNorm;
+    varying vec2 vUv;
+    void main() {
+      vec3 n = normalize(vNorm);
+      vec3 keyDir = normalize(vec3(0.45, 0.72, 0.55));
+      vec3 fillDir = normalize(vec3(-0.5, 0.25, -0.45));
+      float diff = max(dot(n, keyDir), 0.0) * 0.75 + max(dot(n, fillDir), 0.0) * 0.28 + 0.32;
+      vec4 base = uHasTex > 0.5 ? texture2D(uTex, vUv) : vec4(uColor, 1.0);
+      if (base.a < 0.08) discard;
+      gl_FragColor = vec4(base.rgb * diff, base.a);
+    }
+  `;
+
+  const compile = (type: number, src: string): WebGLShader | null => {
+    const sh = gl.createShader(type);
+    if (!sh) return null;
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      gl.deleteShader(sh);
+      return null;
+    }
+    return sh;
+  };
+
+  const vs = compile(gl.VERTEX_SHADER, vsSrc);
+  const fs = compile(gl.FRAGMENT_SHADER, fsSrc);
+  if (!vs || !fs) return null;
+  const prog = gl.createProgram();
+  if (!prog) return null;
+  gl.attachShader(prog, vs);
+  gl.attachShader(prog, fs);
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    gl.deleteProgram(prog);
+    return null;
+  }
+
+  const aPos = gl.getAttribLocation(prog, 'aPos');
+  const aNorm = gl.getAttribLocation(prog, 'aNorm');
+  const aUv = gl.getAttribLocation(prog, 'aUv');
+  const uMvp = gl.getUniformLocation(prog, 'uMvp');
+  const uColor = gl.getUniformLocation(prog, 'uColor');
+  const uTex = gl.getUniformLocation(prog, 'uTex');
+  const uHasTex = gl.getUniformLocation(prog, 'uHasTex');
+
+  const glTextures = new Map<string, WebGLTexture>();
+  const images: HTMLImageElement[] = [];
+  for (const [key, url] of asset.textures.entries()) {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      if (disposed) return;
+      const tex = gl.createTexture();
+      if (!tex) return;
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      glTextures.set(key, tex);
+    };
+    img.src = url;
+    images.push(img);
+  }
+
+  const drawItems = asset.groups.map((g) => {
+    const vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, g.vertices, gl.STATIC_DRAW);
+    const mat = asset.materials.get(g.materialName);
+    return {
+      vbo,
+      vertexCount: g.vertexCount,
+      kd: mat ? mat.kd : ([0.85, 0.85, 0.85] as RgbColor),
+      mapKd: mat ? mat.mapKd : '',
+    };
+  });
+
+  container.innerHTML = '';
+  container.appendChild(canvas);
+
+  const badge = document.createElement('span');
+  badge.textContent = '3D';
+  badge.style.cssText =
+    'position:absolute;top:8px;left:8px;padding:2px 7px;border-radius:999px;background:rgba(15,23,42,0.72);color:#fff;font-size:11px;font-weight:700;pointer-events:none';
+  container.appendChild(badge);
+
+  let disposed = false;
+  let rafId = 0;
+  let autoRotate = initialAutoRotate;
+  let yaw = 0.45;
+  let pitch = 0.2;
+  const defaultDist = Math.max(1.5, asset.radius * 3.1);
+  let dist = defaultDist;
+  const fovDeg = asset.manifest.camera?.fov && asset.manifest.camera.fov > 10 && asset.manifest.camera.fov < 120
+    ? asset.manifest.camera.fov
+    : 45;
+  let dragging = false;
+  let lastX = 0;
+  let lastY = 0;
+  let lastTime = performance.now();
+
+  const multiply4 = (a: Float32Array, b: Float32Array): Float32Array => {
+    const out = new Float32Array(16);
+    for (let col = 0; col < 4; col++) {
+      for (let row = 0; row < 4; row++) {
+        out[col * 4 + row] =
+          a[row] * b[col * 4] +
+          a[4 + row] * b[col * 4 + 1] +
+          a[8 + row] * b[col * 4 + 2] +
+          a[12 + row] * b[col * 4 + 3];
+      }
+    }
+    return out;
+  };
+
+  const render = (now: number) => {
+    if (disposed) return;
+    const dt = Math.min(0.1, (now - lastTime) * 0.001);
+    lastTime = now;
+    if (autoRotate && !dragging) yaw += dt * 0.65;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+    const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+
+    const aspect = w / h;
+    const f = 1 / Math.tan((fovDeg * Math.PI) / 360);
+    const near = 0.05;
+    const far = Math.max(50, dist * 10);
+    const proj = new Float32Array([
+      f / aspect, 0, 0, 0,
+      0, f, 0, 0,
+      0, 0, (far + near) / (near - far), -1,
+      0, 0, (2 * far * near) / (near - far), 0,
+    ]);
+
+    const cx = asset.center[0];
+    const cy = asset.center[1];
+    const cz = asset.center[2];
+    const ex = cx + Math.sin(yaw) * Math.cos(pitch) * dist;
+    const ey = cy + Math.sin(pitch) * dist;
+    const ez = cz + Math.cos(yaw) * Math.cos(pitch) * dist;
+
+    let zx = ex - cx;
+    let zy = ey - cy;
+    let zz = ez - cz;
+    const zlen = Math.hypot(zx, zy, zz) || 1;
+    zx /= zlen; zy /= zlen; zz /= zlen;
+    let xx = zz;
+    let xy = 0;
+    let xz = -zx;
+    const xlen = Math.hypot(xx, xy, xz) || 1;
+    xx /= xlen; xy /= xlen; xz /= xlen;
+    const yx = zy * xz - zz * xy;
+    const yy = zz * xx - zx * xz;
+    const yz = zx * xy - zy * xx;
+    const view = new Float32Array([
+      xx, yx, zx, 0,
+      xy, yy, zy, 0,
+      xz, yz, zz, 0,
+      -(xx * ex + xy * ey + xz * ez),
+      -(yx * ex + yy * ey + yz * ez),
+      -(zx * ex + zy * ey + zz * ez),
+      1,
+    ]);
+
+    const mvp = multiply4(proj, view);
+    gl.useProgram(prog);
+    gl.uniformMatrix4fv(uMvp, false, mvp);
+    gl.uniform1i(uTex, 0);
+
+    for (const item of drawItems) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, item.vbo);
+      gl.enableVertexAttribArray(aPos);
+      gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 32, 0);
+      gl.enableVertexAttribArray(aNorm);
+      gl.vertexAttribPointer(aNorm, 3, gl.FLOAT, false, 32, 12);
+      gl.enableVertexAttribArray(aUv);
+      gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, 32, 24);
+      gl.uniform3f(uColor, item.kd[0], item.kd[1], item.kd[2]);
+      const tex = item.mapKd ? glTextures.get(item.mapKd) : undefined;
+      if (tex) {
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.uniform1f(uHasTex, 1);
+      } else {
+        gl.uniform1f(uHasTex, 0);
+      }
+      gl.drawArrays(gl.TRIANGLES, 0, item.vertexCount);
+    }
+
+    rafId = requestAnimationFrame(render);
+  };
+
+  const onDown = (e: PointerEvent) => {
+    dragging = true;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    canvas.style.cursor = 'grabbing';
+    canvas.setPointerCapture(e.pointerId);
+  };
+  const onMove = (e: PointerEvent) => {
+    if (!dragging) return;
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    yaw -= dx * 0.01;
+    pitch = Math.max(-1.2, Math.min(1.2, pitch + dy * 0.01));
+  };
+  const onUp = () => {
+    dragging = false;
+    canvas.style.cursor = 'grab';
+  };
+  const onWheel = (e: WheelEvent) => {
+    e.preventDefault();
+    dist = Math.max(asset.radius * 1.4, Math.min(asset.radius * 8, dist * (e.deltaY > 0 ? 1.08 : 0.92)));
+  };
+
+  canvas.addEventListener('pointerdown', onDown);
+  canvas.addEventListener('pointermove', onMove);
+  canvas.addEventListener('pointerup', onUp);
+  canvas.addEventListener('pointercancel', onUp);
+  canvas.addEventListener('wheel', onWheel, { passive: false });
+
+  rafId = requestAnimationFrame(render);
+
+  return {
+    setAutoRotate(enabled: boolean): void {
+      autoRotate = enabled;
+    },
+    resetCamera(): void {
+      yaw = 0.45;
+      pitch = 0.2;
+      dist = defaultDist;
+    },
+    dispose(): void {
+      disposed = true;
+      cancelAnimationFrame(rafId);
+      canvas.removeEventListener('pointerdown', onDown);
+      canvas.removeEventListener('pointermove', onMove);
+      canvas.removeEventListener('pointerup', onUp);
+      canvas.removeEventListener('pointercancel', onUp);
+      canvas.removeEventListener('wheel', onWheel);
+      for (const item of drawItems) {
+        if (item.vbo) gl.deleteBuffer(item.vbo);
+      }
+      for (const tex of glTextures.values()) gl.deleteTexture(tex);
+      for (const url of asset.objectUrls) URL.revokeObjectURL(url);
+      for (const img of images) img.src = '';
+      gl.deleteProgram(prog);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+    },
+  };
+}
+
+function renderReal2DThumbnail(container: HTMLElement, src: string, title: string): void {
+  container.innerHTML = '';
+  const wrap = document.createElement('div');
+  wrap.style.cssText =
+    'position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:8px;background:var(--rbx-surface)';
+  const img = document.createElement('img');
+  img.src = src;
+  img.alt = title;
+  img.style.cssText = 'max-width:94%;max-height:94%;object-fit:contain;border-radius:6px';
+  if (/^https?:\/\//i.test(src)) img.crossOrigin = 'anonymous';
+  wrap.appendChild(img);
+
+  const badge = document.createElement('span');
+  badge.textContent = '2D';
+  badge.style.cssText =
+    'position:absolute;top:8px;left:8px;padding:2px 7px;border-radius:999px;background:rgba(15,23,42,0.72);color:#fff;font-size:11px;font-weight:700;pointer-events:none';
+  wrap.appendChild(badge);
+  container.appendChild(wrap);
+}
+
+/* ============================================================================
  * Public Entrypoint: mountItemPreview3D
  * ========================================================================== */
 
@@ -894,46 +1601,152 @@ export function mountItemPreview3D(
   opts: ItemPreview3DOptions = {},
 ): ItemPreview3DHandle {
   let resolved = resolveItem(item);
+  let mode: RenderMode = opts.initialMode || '3d';
+  let autoRotate = opts.autoRotate !== false;
+  let disposed = false;
+  let activeAbort: AbortController | null = null;
+  let objViewer: ObjViewerHandle | null = null;
+  let stage: ReturnType<typeof createInteractiveStage> | null = null;
 
-  const stage = createInteractiveStage({
-    container,
-    camera: {
-      defaultYaw: 0.45,
-      defaultPitch: 0.24,
-      defaultDist: 6.2,
-      targetY: 1.18,
-      minDist: 3.1,
-      maxDist: 11.5,
-      fovDeg: 35,
-    },
-    initialMode: opts.initialMode,
-    autoRotate: opts.autoRotate !== false,
-    showControls: opts.showControls,
-    background: opts.background,
-    badgeText: resolved.badge,
-    onModeChange: opts.onModeChange,
-    getDrawCalls: (timeSec) => buildItemDrawCalls(resolved, timeSec),
-    render2D: (canvas) => renderItem2DFallback(canvas, resolved),
-  });
+  const stopActive = (): void => {
+    if (activeAbort) {
+      activeAbort.abort();
+      activeAbort = null;
+    }
+    if (objViewer) {
+      objViewer.dispose();
+      objViewer = null;
+    }
+    if (stage) {
+      stage.dispose();
+      stage = null;
+    }
+  };
+
+  const mountFallbackStage = (): void => {
+    if (stage) return;
+    container.innerHTML = '';
+    stage = createInteractiveStage({
+      container,
+      camera: {
+        defaultYaw: 0.45,
+        defaultPitch: 0.24,
+        defaultDist: 6.2,
+        targetY: 1.18,
+        minDist: 3.1,
+        maxDist: 11.5,
+        fovDeg: 35,
+      },
+      initialMode: mode,
+      autoRotate,
+      showControls: opts.showControls,
+      background: opts.background,
+      badgeText: resolved.badge,
+      onModeChange: opts.onModeChange,
+      getDrawCalls: (timeSec) => buildItemDrawCalls(resolved, timeSec),
+      render2D: (canvas) => renderItem2DFallback(canvas, resolved),
+    });
+  };
+
+  const loadItem = (nextItem: ItemPreviewSpec): void => {
+    stopActive();
+    resolved = resolveItem(nextItem);
+
+    const cfg = getDebloxConfig();
+    const target = extractNumericId(nextItem);
+    const canFetchModern = cfg.mode === 'serverless' && Boolean(target.assetId || target.userId);
+
+    if (canFetchModern) {
+      const abort = new AbortController();
+      activeAbort = abort;
+
+      if (nextItem.thumbUrl) {
+        renderReal2DThumbnail(container, nextItem.thumbUrl, resolved.title);
+      } else {
+        container.innerHTML =
+          '<div style="width:100%;height:100%;display:grid;place-items:center;color:var(--rbx-text-muted);font-size:13px">Loading 3D preview...</div>';
+      }
+
+      if (mode === '2d') {
+        if (!nextItem.thumbUrl) {
+          void fetchModernThumb2DUrl(target, abort.signal).then((url2d) => {
+            if (disposed || abort.signal.aborted) return;
+            if (url2d) renderReal2DThumbnail(container, url2d, resolved.title);
+            else mountFallbackStage();
+          });
+        }
+        return;
+      }
+
+      void fetchModernThumb3D(target, abort.signal).then(async (asset) => {
+        if (disposed || abort.signal.aborted) {
+          if (asset) {
+            for (const u of asset.objectUrls) URL.revokeObjectURL(u);
+          }
+          return;
+        }
+        if (asset) {
+          const mounted = mountObjTurntableViewer(container, asset, autoRotate, opts.background);
+          if (mounted) {
+            objViewer = mounted;
+            return;
+          }
+          for (const u of asset.objectUrls) URL.revokeObjectURL(u);
+        }
+
+        // No 3D thumbnail available: fall back cleanly to real 2D Roblox thumbnail.
+        if (nextItem.thumbUrl) {
+          renderReal2DThumbnail(container, nextItem.thumbUrl, resolved.title);
+          return;
+        }
+        const url2d = await fetchModernThumb2DUrl(target, abort.signal);
+        if (disposed || abort.signal.aborted) return;
+        if (url2d) {
+          renderReal2DThumbnail(container, url2d, resolved.title);
+          return;
+        }
+        container.innerHTML =
+          '<div style="width:100%;height:100%;display:grid;place-items:center;color:var(--rbx-text-muted);font-size:13px">No 3D preview available</div>';
+      });
+      return;
+    }
+
+    if (nextItem.thumbUrl) {
+      renderReal2DThumbnail(container, nextItem.thumbUrl, resolved.title);
+      return;
+    }
+
+    mountFallbackStage();
+  };
+
+  loadItem(item);
 
   return {
     update(nextItem: ItemPreviewSpec, nextOpts?: Partial<ItemPreview3DOptions>): void {
-      resolved = resolveItem(nextItem);
-      stage.setBadge(resolved.badge);
-      if (nextOpts && typeof nextOpts.autoRotate === 'boolean') {
-        stage.setAutoRotate(nextOpts.autoRotate);
-      }
-      if (nextOpts && nextOpts.initialMode) {
-        stage.setMode(nextOpts.initialMode);
-      }
-      stage.requestRender();
+      if (nextOpts && typeof nextOpts.autoRotate === 'boolean') autoRotate = nextOpts.autoRotate;
+      if (nextOpts && nextOpts.initialMode) mode = nextOpts.initialMode;
+      loadItem(nextItem);
     },
-    setMode: (m) => stage.setMode(m),
-    getMode: () => stage.getMode(),
-    setAutoRotate: (en) => stage.setAutoRotate(en),
-    resetCamera: () => stage.resetCamera(),
+    setMode(m: RenderMode): void {
+      mode = m;
+      if (stage) stage.setMode(m);
+      if (opts.onModeChange) opts.onModeChange(m);
+    },
+    getMode: () => (stage ? stage.getMode() : mode),
+    setAutoRotate(en: boolean): void {
+      autoRotate = en;
+      if (objViewer) objViewer.setAutoRotate(en);
+      if (stage) stage.setAutoRotate(en);
+    },
+    resetCamera(): void {
+      if (objViewer) objViewer.resetCamera();
+      if (stage) stage.resetCamera();
+    },
     getArchetype: () => resolved.archetype,
-    isWebGLSupported: () => stage.isWebGLSupported(),
-    dispose: () => stage.dispose(),
+    isWebGLSupported: () => (objViewer ? true : stage ? stage.isWebGLSupported() : false),
+    dispose(): void {
+      disposed = true;
+      stopActive();
+    },
   };
 }
