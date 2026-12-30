@@ -1,0 +1,1271 @@
+---
+// Standalone full-screen same-origin Windows HLE Roblox Studio page on
+// https://roblox.int.eli.gift/studiowin. Boots the real RobloxStudioBeta.exe (0.578.0.5780566,
+// PE32) through vibeOS's WasmHleEngine (/vibedos-wasm/vibe-surface.wasm +
+// 38 OS WASM modules via /vibestudio-runtime/).
+import { STUDIO_PLACE_TEMPLATES } from '../lib/studio-router';
+const placeTemplates = STUDIO_PLACE_TEMPLATES.map((t) => ({
+  templateId: t.templateId,
+  placeId: t.placeId,
+  name: t.name,
+  slug: t.slug,
+  aliases: t.aliases || [],
+}));
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#FFFFFF" />
+    <link rel="icon" href="/icons/roblox/official/favicon.ico" sizes="any" />
+    <title>Roblox Studio (Windows HLE)</title>
+    <script is:inline>
+      (function () {
+        function resolveTheme() {
+          try {
+            var stored =
+              window.localStorage.getItem('rbx-theme') ||
+              window.localStorage.getItem('theme') ||
+              '';
+            var low = stored.trim().toLowerCase();
+            if (low === 'dark' || low === 'light') return low;
+          } catch (_) {}
+          if (
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches
+          ) {
+            return 'dark';
+          }
+          return 'light';
+        }
+        function applyTheme(t) {
+          document.documentElement.dataset.studioTheme = t;
+          document.documentElement.style.colorScheme = t;
+          window.__vibeStudioTheme = t;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            meta.setAttribute('content', t === 'dark' ? '#2E2E2E' : '#FFFFFF');
+          }
+          var caret = document.querySelector('#studio-loader .st-caret-img');
+          if (caret) {
+            caret.setAttribute('src', '/studio-icons/dropdown_arrow_' + t + '.png');
+          }
+        }
+        applyTheme(resolveTheme());
+        document.addEventListener('DOMContentLoaded', function () {
+          applyTheme(document.documentElement.dataset.studioTheme || resolveTheme());
+        });
+        if (typeof window.matchMedia === 'function') {
+          var mq = window.matchMedia('(prefers-color-scheme: dark)');
+          var onChange = function () {
+            applyTheme(resolveTheme());
+          };
+          if (typeof mq.addEventListener === 'function') {
+            mq.addEventListener('change', onChange);
+          } else if (typeof mq.addListener === 'function') {
+            mq.addListener(onChange);
+          }
+        }
+      })();
+    </script>
+    <script is:inline define:vars={{ placeTemplates }}>
+      (function () {
+        function normSlug(s) {
+          return String(s || '')
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '');
+        }
+        function safeDecode(seg) {
+          try {
+            return decodeURIComponent(seg);
+          } catch (_) {
+            return seg;
+          }
+        }
+        function isNumericId(s) {
+          return /^[1-9][0-9]{0,16}$/.test(String(s || ''));
+        }
+        function findByPlaceId(pid) {
+          var target = String(pid || '').trim();
+          for (var i = 0; i < placeTemplates.length; i++) {
+            if (placeTemplates[i].placeId === target) return placeTemplates[i];
+          }
+          return null;
+        }
+        function findBySlug(raw) {
+          var slug = normSlug(raw);
+          if (!slug) return null;
+          for (var i = 0; i < placeTemplates.length; i++) {
+            var t = placeTemplates[i];
+            if (t.slug === slug || normSlug(t.name) === slug) return t;
+            if (t.aliases && t.aliases.length) {
+              for (var j = 0; j < t.aliases.length; j++) {
+                if (normSlug(t.aliases[j]) === slug) return t;
+              }
+            }
+          }
+          return null;
+        }
+
+        var panels = {
+          play: true,
+          toolbox: true,
+          explorer: true,
+          properties: true,
+          output: true,
+          debugger: true,
+          scripts: true,
+          script: true
+        };
+        var ribbonTabs = {
+          home: true,
+          model: true,
+          avatar: true,
+          test: true,
+          view: true,
+          plugins: true,
+          ui: true
+        };
+
+        var u = new URL(window.location.href);
+        var queryPlaceId = (u.searchParams.get('placeId') || '').trim();
+        var queryTitle = (u.searchParams.get('title') || '').trim();
+        var queryMode = (u.searchParams.get('mode') || u.searchParams.get('playMode') || '').trim();
+        var cleanPath = (u.pathname || '/studiowin').replace(/\/+$/, '') || '/studiowin';
+        var rel = '';
+        if (cleanPath === '/studiowin') {
+          rel = '';
+        } else if (cleanPath.indexOf('/studiowin/') === 0) {
+          rel = cleanPath.slice('/studiowin/'.length);
+        }
+        var segments = rel ? rel.split('/').filter(Boolean) : [];
+        var head = segments.length ? segments[0].toLowerCase() : '';
+
+        var placeId = '';
+        var placeSlug = '';
+        var placeName = '';
+        var templateIndex = null;
+        var initialView = null;
+        var initialPanel = null;
+
+        if (head === 'start') {
+          initialView = 'start';
+        } else if (head === 'view') {
+          initialView = normSlug(segments.slice(1).map(safeDecode).join('/')) || 'home';
+        } else if (head && panels[head]) {
+          initialPanel = head === 'script' ? 'scripts' : head;
+        } else if (head === 'place') {
+          var placeSeg = safeDecode(segments[1] || '').trim();
+          var placeTmpl = findByPlaceId(placeSeg) || findBySlug(placeSeg);
+          if (placeTmpl) {
+            placeId = placeTmpl.placeId;
+            placeSlug = placeTmpl.slug;
+            placeName = placeTmpl.name;
+            templateIndex = placeTmpl.templateId;
+          } else if (isNumericId(placeSeg)) {
+            placeId = placeSeg;
+            placeName = queryTitle || 'Place ' + placeSeg;
+          } else if (queryPlaceId && isNumericId(queryPlaceId)) {
+            placeId = queryPlaceId;
+            placeSlug = placeSeg;
+            placeName = queryTitle || 'Place ' + queryPlaceId;
+          }
+        } else if (head) {
+          var directTmpl = findByPlaceId(head) || findBySlug(safeDecode(segments[0]));
+          if (directTmpl) {
+            placeId = directTmpl.placeId;
+            placeSlug = directTmpl.slug;
+            placeName = directTmpl.name;
+            templateIndex = directTmpl.templateId;
+          } else if (isNumericId(segments[0])) {
+            placeId = segments[0];
+            placeName = queryTitle || 'Place ' + segments[0];
+          } else if (ribbonTabs[normSlug(head)]) {
+            initialView = normSlug(head);
+          }
+        }
+
+        if (!placeId && queryPlaceId && isNumericId(queryPlaceId)) {
+          var qTmpl = findByPlaceId(queryPlaceId);
+          placeId = queryPlaceId;
+          if (qTmpl) {
+            placeSlug = qTmpl.slug;
+            placeName = queryTitle || qTmpl.name;
+            templateIndex = qTmpl.templateId;
+          } else {
+            placeName = queryTitle || 'Place ' + queryPlaceId;
+          }
+        }
+
+        var directPlaceLaunch = Boolean(placeId);
+        window.__VIBESTUDIO_LAUNCH__ = {
+          placeId: placeId || null,
+          placeSlug: placeSlug || null,
+          placeName: placeName || null,
+          templateIndex: templateIndex,
+          initialView: initialView,
+          initialPanel: initialPanel,
+          playMode: queryMode || null,
+          directPlaceLaunch: directPlaceLaunch
+        };
+
+        if (directPlaceLaunch) {
+          document.documentElement.dataset.directPlaceLaunch = '1';
+        }
+      })();
+    </script>
+    <link rel="preload" href="/studio-loader/header_background.webp" as="image" />
+    <link rel="preload" href="/studio-loader/header_glow.png" as="image" />
+    <link rel="preload" href="/studio-loader/roblox_studio_letterfrom_logo.png" as="image" />
+    <link rel="preload" href="/studio-loader/ThreeBoxLoadingAnimation.gif" as="image" />
+    <link rel="preload" href="/studio-icons/dropdown_arrow_light.png" as="image" />
+    <link rel="preload" href="/studio-icons/dropdown_arrow_dark.png" as="image" />
+    <link rel="preload" href="/vibedos-wasm/vibe-surface.wasm" as="fetch" crossorigin />
+    <link rel="preload" href="/roblox-studio/auth-snapshot-sidebar-only/studio-auth-sidebar-only.manifest.json" as="fetch" crossorigin />
+    <link rel="preload" href="/roblox-studio/manifest.json" as="fetch" crossorigin />
+    <link rel="modulepreload" href="/vibestudio-runtime/vibestudio-runtime.js?v=20261225-hle2" />
+    <link rel="stylesheet" href="/vibestudio-runtime/vibestudio-runtime.css?v=20261225-hle2" />
+    <style is:inline>
+      :root,
+      html[data-studio-theme="light"] {
+        --studio-bg: #FFFFFF;
+        --studio-fg: #191919;
+        --studio-muted: #B8B8B8;
+        --studio-menubar-bg: #f3f3f3;
+        --studio-menubar-border: #e3e3e3;
+        --studio-menubar-fg: #191919;
+      }
+      html[data-studio-theme="dark"] {
+        --studio-bg: #2E2E2E;
+        --studio-fg: #FFFFFF;
+        --studio-muted: #AAAAAA;
+        --studio-menubar-bg: #2e2e2e;
+        --studio-menubar-border: #3c3c3c;
+        --studio-menubar-fg: #ffffff;
+      }
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100vw;
+        height: 100vh;
+        overflow: hidden;
+        background: var(--studio-bg);
+        color: var(--studio-fg);
+        font-family: 'Segoe UI', Arial, sans-serif;
+      }
+      /* Full-viewport stage aligned flush with zero border */
+      #studio-stage {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: 100vw;
+        height: 100vh;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        overflow: hidden;
+        background: var(--studio-bg);
+      }
+      #studio-stage .w32-desktop,
+      #studio-stage .w32-hdom-layer {
+        position: absolute !important;
+        inset: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        background: var(--studio-bg) !important;
+      }
+      #studio-stage .w32-window.w32-embedded-primary {
+        position: absolute !important;
+        inset: 0 !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        display: flex !important;
+        flex-direction: column !important;
+        background: var(--studio-bg) !important;
+        box-sizing: border-box !important;
+      }
+      #studio-stage .w32-window.w32-embedded-primary > .w32-client {
+        flex: 1 1 auto !important;
+        width: 100% !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        background: var(--studio-bg) !important;
+        display: flex !important;
+        align-items: stretch !important;
+        justify-content: stretch !important;
+        overflow: hidden !important;
+      }
+      #studio-stage .w32-window.w32-embedded-primary > .w32-client > .w32-gdi-canvas {
+        width: 100% !important;
+        height: 100% !important;
+        display: block !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+      }
+      #studio-stage .w32-hdom-window,
+      #studio-stage .w32-hdom-layer[data-era-family] .w32-hdom-window,
+      #studio-stage .w32-hdom-layer[data-era-family="win31"] .w32-hdom-window,
+      #studio-stage .w32-hdom-layer[data-era-family="luna"] .w32-hdom-window,
+      #studio-stage .w32-hdom-layer[data-era-family="aero"] .w32-hdom-window,
+      #studio-stage .w32-hdom-layer[data-era-family="metro"] .w32-hdom-window,
+      #studio-stage .w32-hdom-layer[data-era-family="fluent"] .w32-hdom-window,
+      #studio-stage .w32-hdom-layer[data-era-family="mica"] .w32-hdom-window {
+        border: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        background: var(--studio-bg) !important;
+      }
+      #studio-stage .w32-hdom-window-client {
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        background: var(--studio-bg) !important;
+      }
+      #studio-stage canvas {
+        display: block;
+        border: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        image-rendering: auto !important;
+      }
+      #studio-loader {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: 100vw;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        background: var(--studio-bg);
+        overflow: hidden;
+        z-index: 99999;
+        transition: opacity 0.2s ease;
+      }
+      #studio-loader.is-hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #studio-loader[hidden] {
+        display: none !important;
+      }
+      html[data-direct-place-launch="1"] #studio-loader:not([hidden]) {
+        opacity: 1 !important;
+        visibility: visible !important;
+        background: var(--studio-bg) !important;
+        pointer-events: auto !important;
+      }
+      .qml-loader-menubar {
+        flex: 0 0 26px;
+        width: 100%;
+        height: 26px;
+        box-sizing: border-box;
+        display: flex;
+        align-items: stretch;
+        justify-content: space-between;
+        background: var(--studio-menubar-bg);
+        border-bottom: 1px solid var(--studio-menubar-border);
+        color: var(--studio-menubar-fg);
+        font-family: Source Sans Pro, 'Segoe UI', Arial, sans-serif;
+        font-size: 12px;
+        line-height: 1;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .qml-loader-file-btn {
+        flex: 0 0 56px;
+        width: 56px;
+        height: 25px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: #92b5ef;
+        color: #ffffff;
+        font-family: Source Sans Pro, 'Segoe UI', Arial, sans-serif;
+        font-size: 12px;
+        font-weight: 400;
+        line-height: 1;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+      .qml-loader-account {
+        flex: 0 0 auto;
+        height: 25px;
+        padding: 0 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 4px;
+        color: var(--studio-menubar-fg);
+        font-family: Source Sans Pro, 'Segoe UI', Arial, sans-serif;
+        font-size: 12px;
+        font-weight: 400;
+        line-height: 1;
+        white-space: nowrap;
+      }
+      .qml-banner {
+        position: relative;
+        flex: 0 0 205px;
+        width: 100%;
+        height: 205px;
+        overflow: hidden;
+        background: url('/studio-loader/header_background.webp') center / cover no-repeat;
+      }
+      .qml-banner-overlay {
+        position: absolute;
+        inset: 0;
+        background: #000000a6;
+      }
+      .qml-glow {
+        position: absolute;
+        top: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 1700px;
+        height: 149px;
+        background: url('/studio-loader/header_glow.png') top center / contain no-repeat;
+        pointer-events: none;
+      }
+      .qml-logo {
+        position: absolute;
+        top: 53px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 343px;
+        height: 48px;
+        display: block;
+      }
+      .qml-banner-title {
+        position: absolute;
+        bottom: 53px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-family: 'Segoe UI', Arial, sans-serif;
+        font-size: 21px;
+        font-weight: 400;
+        line-height: 1.5;
+        color: #ffffff;
+        white-space: nowrap;
+        text-align: center;
+      }
+      .qml-login-form-group {
+        position: relative;
+        flex: 1 1 auto;
+        width: 320px;
+        max-width: calc(100vw - 32px);
+        margin: 36px auto 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      #studio-status {
+        font-family: 'Segoe UI', Arial, sans-serif;
+        font-size: 18px;
+        font-weight: 400;
+        line-height: 1.25;
+        color: var(--studio-fg);
+        text-align: center;
+        white-space: nowrap;
+      }
+      .qml-loading-animation {
+        width: 82px;
+        height: 24px;
+        margin-top: 18px;
+        object-fit: contain;
+        display: block;
+      }
+      .qml-version-text {
+        position: absolute;
+        bottom: 15px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-family: 'Segoe UI', Arial, sans-serif;
+        color: var(--studio-muted);
+        font-size: 12px;
+        font-weight: 400;
+        line-height: 1.2;
+        text-align: center;
+        white-space: nowrap;
+      }
+      #studio-status.is-error {
+        color: #c62828;
+      }
+      html[data-studio-theme="dark"] #studio-status.is-error {
+        color: #ff8a80;
+      }
+      .stl-retry-btn {
+        margin-top: 14px;
+        padding: 6px 14px;
+        border: 1px solid #3a75d7;
+        border-radius: 4px;
+        background: #335fff;
+        color: #ffffff;
+        font-family: 'Segoe UI', Arial, sans-serif;
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+      }
+      .stl-retry-btn:hover {
+        background: #274fd8;
+      }
+      .stl-retry-btn[hidden] {
+        display: none !important;
+      }
+      #studio-boot-error {
+        position: fixed;
+        right: 12px;
+        bottom: 12px;
+        z-index: 100000;
+        max-width: min(460px, calc(100vw - 24px));
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 10px 12px;
+        border: 1px solid rgba(198, 40, 40, 0.45);
+        border-radius: 6px;
+        background: #fff5f5;
+        color: #7f1d1d;
+        font-family: 'Segoe UI', Arial, sans-serif;
+        font-size: 12px;
+        line-height: 1.4;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+      }
+      html[data-studio-theme="dark"] #studio-boot-error {
+        background: #2f1f22;
+        color: #fecaca;
+        border-color: rgba(248, 113, 113, 0.45);
+      }
+      #studio-boot-error[hidden] {
+        display: none !important;
+      }
+      #studio-boot-error-msg {
+        flex: 1 1 auto;
+        word-break: break-word;
+      }
+      #studio-boot-error-close {
+        flex: 0 0 auto;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        font-size: 16px;
+        line-height: 1;
+        padding: 0 2px;
+        cursor: pointer;
+        opacity: 0.75;
+      }
+      #studio-boot-error-close:hover {
+        opacity: 1;
+      }
+      .stl-noscript {
+        position: fixed;
+        inset: 0;
+        z-index: 100001;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: var(--studio-bg);
+        color: var(--studio-fg);
+        font-family: 'Segoe UI', Arial, sans-serif;
+        font-size: 14px;
+        text-align: center;
+      }
+      #studio-title,
+      #studio-progress-track,
+      #studio-progress-fill,
+      #studio-meta,
+      .studio-platform-links {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <noscript>
+      <div class="stl-noscript">
+        Roblox Studio requires JavaScript and WebAssembly enabled in your browser.
+      </div>
+    </noscript>
+    <div id="studio-stage" data-studio-platform="windows"></div>
+    <div
+      id="studio-loader"
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+      aria-label="Loading Roblox Studio"
+    >
+      <div class="qml-loader-menubar" aria-hidden="true">
+        <div class="qml-loader-file-btn">FILE</div>
+        <div class="qml-loader-account">
+          <span>Roblox</span>
+          <img
+            class="st-caret-img"
+            src="/studio-icons/dropdown_arrow_light.png"
+            alt=""
+            width="10"
+            height="10"
+          />
+        </div>
+      </div>
+      <div class="qml-banner">
+        <div class="qml-banner-overlay">
+          <div class="qml-glow">
+            <img
+              class="qml-logo"
+              src="/studio-loader/roblox_studio_letterfrom_logo.png"
+              alt="Roblox Studio"
+              width="343"
+              height="48"
+              decoding="async"
+            />
+          </div>
+          <div class="qml-banner-title">Start creating your own experiences!</div>
+        </div>
+      </div>
+      <div class="qml-login-form-group">
+        <div id="studio-status">Logging in...</div>
+        <script is:inline>
+          (function () {
+            var launch = window.__VIBESTUDIO_LAUNCH__;
+            if (launch && launch.directPlaceLaunch) {
+              var el = document.getElementById('studio-status');
+              if (el) {
+                var name = launch.placeName || ('Place ' + launch.placeId);
+                el.textContent = 'Opening ' + name + '...';
+              }
+            }
+          })();
+        </script>
+        <img
+          class="qml-loading-animation"
+          src="/studio-loader/ThreeBoxLoadingAnimation.gif"
+          alt=""
+          width="82"
+          height="24"
+          decoding="async"
+        />
+        <button type="button" class="stl-retry-btn" id="studio-loader-retry" hidden>
+          Retry
+        </button>
+        <div class="qml-version-text">Roblox Studio Version 0.578.0.5780566 https://roblox.int.eli.gift</div>
+      </div>
+      <h1 id="studio-title">Roblox Studio (Windows HLE)</h1>
+      <div id="studio-progress-track">
+        <div id="studio-progress-fill"></div>
+      </div>
+      <div id="studio-meta"></div>
+      <nav class="studio-platform-links" aria-label="Studio editions">
+        <a href="/studio">WASM Studio</a>
+        <span aria-hidden="true">/</span>
+        <a href="/studiomac">macOS Studio</a>
+      </nav>
+    </div>
+    <div id="studio-boot-error" role="alert" hidden>
+      <span id="studio-boot-error-msg"></span>
+      <button type="button" id="studio-boot-error-close" aria-label="Dismiss error">&times;</button>
+    </div>
+    <script is:inline>
+      (function () {
+        var u = new URL(window.location.href);
+        var snap = (u.searchParams.get('snapshot') || '').trim().toLowerCase();
+        if (!snap || snap === 'auth') {
+          u.searchParams.set('snapshot', 'sidebar');
+          window.history.replaceState(null, '', u.pathname + u.search + u.hash);
+        }
+
+        var stage = document.getElementById('studio-stage');
+        var syncingViewport = false;
+        var lastW = 0;
+        var lastH = 0;
+        var lastDpr = 0;
+        var dprMq = null;
+
+        function onDprChange() {
+          syncViewport(false);
+        }
+
+        function armDprWatcher(dpr) {
+          if (typeof window.matchMedia !== 'function') return;
+          if (dprMq) {
+            if (typeof dprMq.removeEventListener === 'function') {
+              dprMq.removeEventListener('change', onDprChange);
+            } else if (typeof dprMq.removeListener === 'function') {
+              dprMq.removeListener(onDprChange);
+            }
+            dprMq = null;
+          }
+          dprMq = window.matchMedia('(resolution: ' + dpr + 'dppx)');
+          if (typeof dprMq.addEventListener === 'function') {
+            dprMq.addEventListener('change', onDprChange);
+          } else if (typeof dprMq.addListener === 'function') {
+            dprMq.addListener(onDprChange);
+          }
+        }
+
+        function syncViewport(force) {
+          if (syncingViewport || !stage) return;
+          var rect = stage.getBoundingClientRect();
+          var w = Math.max(1, Math.round(rect.width || window.innerWidth));
+          var h = Math.max(1, Math.round(rect.height || window.innerHeight));
+          var dpr = window.devicePixelRatio || 1;
+          window.__vibeStudioViewport = {
+            innerWidth: window.innerWidth,
+            innerHeight: window.innerHeight,
+            stageWidth: w,
+            stageHeight: h,
+            dpr: dpr
+          };
+          if (!force && w === lastW && h === lastH && dpr === lastDpr) return;
+          var dprChanged = dpr !== lastDpr;
+          lastW = w;
+          lastH = h;
+          lastDpr = dpr;
+          if (dprChanged) {
+            armDprWatcher(dpr);
+          }
+          syncingViewport = true;
+          try {
+            if (typeof window.__vibeStudioResize === 'function') {
+              window.__vibeStudioResize(w, h, dpr);
+            }
+            window.dispatchEvent(new Event('resize'));
+          } finally {
+            syncingViewport = false;
+          }
+        }
+
+        syncViewport(true);
+        window.addEventListener('resize', function () {
+          syncViewport(false);
+        });
+        if (typeof ResizeObserver !== 'undefined' && stage) {
+          var ro = new ResizeObserver(function () {
+            syncViewport(false);
+          });
+          ro.observe(stage);
+        }
+
+        var launch = window.__VIBESTUDIO_LAUNCH__ || {};
+        var launchPlaceId = (launch.placeId || u.searchParams.get('placeId') || '').trim();
+        var launchTitle = (launch.placeName || u.searchParams.get('title') || '').trim();
+        var studioTitleBase = launchTitle || (launchPlaceId ? 'Place ' + launchPlaceId : '');
+        var studioDirty = false;
+        window.__vibeStudioDirty = false;
+        window.__vibeStudioLaunchPlace = {
+          placeId: launchPlaceId,
+          title: launchTitle
+        };
+
+        function updateDocumentTitle() {
+          var base = studioTitleBase
+            ? studioTitleBase + ' - Roblox Studio (Windows HLE)'
+            : 'Roblox Studio (Windows HLE)';
+          document.title = studioDirty ? '* ' + base : base;
+        }
+
+        window.__vibeStudioSetDirty = function (dirty) {
+          studioDirty = Boolean(dirty);
+          window.__vibeStudioDirty = studioDirty;
+          updateDocumentTitle();
+        };
+
+        window.__vibeStudioSetTitle = function (title) {
+          studioTitleBase = title ? String(title).trim() : '';
+          updateDocumentTitle();
+        };
+
+        updateDocumentTitle();
+
+        var launchedPlaceOnce = false;
+        var openPlaceFn =
+          typeof window.__vibeStudioOpenPlace === 'function' ? window.__vibeStudioOpenPlace : null;
+
+        function tryOpenLaunchPlace() {
+          if (launchedPlaceOnce || !launchPlaceId) return;
+          if (typeof openPlaceFn === 'function') {
+            launchedPlaceOnce = true;
+            openPlaceFn(launchPlaceId);
+          } else if (typeof window.__vibeStudioOpenPlace === 'function') {
+            launchedPlaceOnce = true;
+            window.__vibeStudioOpenPlace(launchPlaceId);
+          }
+        }
+
+        if (launchPlaceId) {
+          if (openPlaceFn) {
+            tryOpenLaunchPlace();
+          } else {
+            try {
+              Object.defineProperty(window, '__vibeStudioOpenPlace', {
+                configurable: true,
+                enumerable: true,
+                get: function () {
+                  return openPlaceFn;
+                },
+                set: function (fn) {
+                  openPlaceFn = fn;
+                  tryOpenLaunchPlace();
+                }
+              });
+            } catch (_) {}
+            window.addEventListener('vibestudio:ready', tryOpenLaunchPlace);
+          }
+        }
+
+        function isPlaceFile(file) {
+          return file && /\.(rbxl|rbxlx)$/i.test(file.name || '');
+        }
+
+        if (stage) {
+          stage.addEventListener('dragover', function (ev) {
+            if (!ev.dataTransfer) return;
+            var items = ev.dataTransfer.items;
+            var hasFile = false;
+            if (items && items.length) {
+              for (var i = 0; i < items.length; i++) {
+                if (items[i].kind === 'file') {
+                  hasFile = true;
+                  break;
+                }
+              }
+            } else if (
+              ev.dataTransfer.types &&
+              typeof ev.dataTransfer.types.indexOf === 'function' &&
+              ev.dataTransfer.types.indexOf('Files') !== -1
+            ) {
+              hasFile = true;
+            }
+            if (hasFile) {
+              ev.preventDefault();
+              ev.dataTransfer.dropEffect = 'copy';
+            }
+          });
+          stage.addEventListener('drop', function (ev) {
+            var files = ev.dataTransfer && ev.dataTransfer.files;
+            if (!files || !files.length) return;
+            var file = null;
+            for (var i = 0; i < files.length; i++) {
+              if (isPlaceFile(files[i])) {
+                file = files[i];
+                break;
+              }
+            }
+            if (!file) return;
+            ev.preventDefault();
+            file
+              .arrayBuffer()
+              .then(function (bytes) {
+                window.__vibeStudioDroppedPlace = { name: file.name, bytes: bytes };
+                var wasm = window.__STUDIO_WASM__;
+                if (wasm && typeof wasm.loadPlaceBytes === 'function') {
+                  wasm.loadPlaceBytes(new Uint8Array(bytes), file.name, undefined, true);
+                }
+                window.dispatchEvent(
+                  new CustomEvent('vibestudio:drop-place', {
+                    detail: { name: file.name, file: file, bytes: bytes }
+                  })
+                );
+              })
+              .catch(function () {});
+          });
+        }
+
+        window.addEventListener('beforeunload', function (ev) {
+          if (window.__vibeStudioDirty === true) {
+            ev.preventDefault();
+            ev.returnValue = '';
+          }
+        });
+
+        function isStageFocused(target) {
+          if (!stage) return false;
+          var active = document.activeElement;
+          if (active && (active === stage || stage.contains(active))) return true;
+          if (target && (target === stage || stage.contains(target))) return true;
+          return active === document.body || active === document.documentElement;
+        }
+
+        var capturedShortcuts = { KeyS: true, KeyW: true, KeyN: true };
+        window.addEventListener(
+          'keydown',
+          function (ev) {
+            var mod = ev.ctrlKey || ev.metaKey;
+            if (!mod || !capturedShortcuts[ev.code]) return;
+            if (!isStageFocused(ev.target)) return;
+            // Prevent browser Save/Close/New Tab while letting the key reach the runtime canvas.
+            ev.preventDefault();
+            window.dispatchEvent(
+              new CustomEvent('vibestudio:shortcut', {
+                detail: {
+                  code: ev.code,
+                  ctrl: Boolean(ev.ctrlKey || ev.metaKey),
+                  shift: Boolean(ev.shiftKey),
+                  alt: Boolean(ev.altKey)
+                }
+              })
+            );
+          },
+          true
+        );
+
+        window.__vibeStudioLaunchPlay = function (mode, opts) {
+          var playMode = mode === 'playHere' || mode === 'run' ? mode : 'play';
+          var wasm = window.__STUDIO_WASM__;
+          if (wasm && typeof wasm.launchPlayMode === 'function') {
+            wasm.launchPlayMode(playMode, opts);
+            return true;
+          }
+          var pid = (opts && opts.placeId) || launchPlaceId || '1818';
+          var title = (opts && opts.placeName) || launchTitle || ('Place ' + pid);
+          var src =
+            '/play-frame?placeId=' +
+            encodeURIComponent(pid) +
+            '&placeName=' +
+            encodeURIComponent(title) +
+            '&embed=studio&studioMode=' +
+            encodeURIComponent(playMode);
+          window.location.href = src;
+          return false;
+        };
+
+        var bootStatus = {
+          state: 'booting',
+          subsystems: {
+            hleRuntime: false,
+            wasmUi: false,
+            router: false,
+            luauVm: false,
+            integrator: false
+          },
+          errors: [],
+          startedAt: Date.now(),
+          readyAt: null,
+          disposed: false
+        };
+        window.__STUDIO_BOOT__ = bootStatus;
+
+        var loaderEl = document.getElementById('studio-loader');
+        var loaderStatusEl = document.getElementById('studio-status');
+        var loaderRetryEl = document.getElementById('studio-loader-retry');
+        var errBannerEl = document.getElementById('studio-boot-error');
+        var errMsgEl = document.getElementById('studio-boot-error-msg');
+        var errCloseEl = document.getElementById('studio-boot-error-close');
+
+        function syncThemeChrome() {
+          var t = document.documentElement.dataset.studioTheme === 'dark' ? 'dark' : 'light';
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            meta.setAttribute('content', t === 'dark' ? '#2E2E2E' : '#FFFFFF');
+          }
+          return t;
+        }
+
+        function isLoaderVisible() {
+          return Boolean(
+            loaderEl &&
+              !loaderEl.hasAttribute('hidden') &&
+              !loaderEl.classList.contains('is-hidden')
+          );
+        }
+
+        function showBootError(source, err) {
+          var msg = err instanceof Error ? err.message : String(err || 'Unknown error');
+          if (/^ResizeObserver loop (?:completed|limit exceeded)/i.test(msg)) return;
+          var full = source + ': ' + msg;
+          if (bootStatus.errors.length < 32) {
+            bootStatus.errors.push(full);
+          }
+          if (isLoaderVisible() && source === 'hle-runtime') {
+            bootStatus.state = 'error';
+            if (loaderEl) {
+              loaderEl.setAttribute('role', 'alert');
+              loaderEl.setAttribute('aria-busy', 'false');
+            }
+            if (loaderStatusEl) {
+              loaderStatusEl.textContent = 'Failed to load Roblox Studio: ' + msg;
+              loaderStatusEl.classList.add('is-error');
+            }
+            if (loaderRetryEl) loaderRetryEl.hidden = false;
+            return;
+          }
+          if (errMsgEl && errBannerEl) {
+            errMsgEl.textContent = full;
+            errBannerEl.hidden = false;
+          }
+        }
+
+        function onWindowError(ev) {
+          if (!ev.error && !ev.message) return;
+          var msg = ev.error instanceof Error ? ev.error.message : String(ev.message || '');
+          if (/^ResizeObserver loop (?:completed|limit exceeded)/i.test(msg)) return;
+          if (ev.filename && ev.filename.indexOf(window.location.origin) !== 0) return;
+          showBootError('runtime', ev.error || msg);
+        }
+
+        function onUnhandledRejection(ev) {
+          showBootError('async', ev.reason);
+        }
+
+        function onBannerEscape(ev) {
+          if (ev.key === 'Escape' && errBannerEl && !errBannerEl.hidden) {
+            errBannerEl.hidden = true;
+          }
+        }
+
+        function onPageShow(ev) {
+          if (ev.persisted && bootStatus.disposed) {
+            window.location.reload();
+          }
+        }
+
+        window.addEventListener('error', onWindowError);
+        window.addEventListener('unhandledrejection', onUnhandledRejection);
+        window.addEventListener('pageshow', onPageShow);
+        document.addEventListener('keydown', onBannerEscape);
+
+        if (loaderRetryEl) {
+          loaderRetryEl.addEventListener('click', function () {
+            window.location.reload();
+          });
+        }
+        if (errCloseEl && errBannerEl) {
+          errCloseEl.addEventListener('click', function () {
+            errBannerEl.hidden = true;
+          });
+        }
+
+        var themeObserver = new MutationObserver(function () {
+          var t = syncThemeChrome();
+          if (isLoaderVisible() && loaderEl) {
+            var caret = loaderEl.querySelector('.st-caret-img');
+            if (caret) {
+              var want = '/studio-icons/dropdown_arrow_' + t + '.png';
+              if (caret.getAttribute('src') !== want) {
+                caret.setAttribute('src', want);
+              }
+            }
+          }
+        });
+        themeObserver.observe(document.documentElement, {
+          attributes: true,
+          attributeFilter: ['data-studio-theme']
+        });
+        syncThemeChrome();
+
+        var slowBootTimer = null;
+        function clearSlowBootTimer() {
+          if (slowBootTimer !== null) {
+            window.clearTimeout(slowBootTimer);
+            slowBootTimer = null;
+          }
+        }
+
+        if (isLoaderVisible()) {
+          slowBootTimer = window.setTimeout(function () {
+            slowBootTimer = null;
+            if (!isLoaderVisible() || bootStatus.state !== 'booting') return;
+            if (loaderStatusEl && !loaderStatusEl.classList.contains('is-error')) {
+              loaderStatusEl.textContent = 'Still loading Roblox Studio...';
+            }
+            if (loaderRetryEl) loaderRetryEl.hidden = false;
+          }, 20000);
+        }
+
+        var loaderObserver = new MutationObserver(function () {
+          if (!loaderEl) return;
+          if (!isLoaderVisible()) {
+            clearSlowBootTimer();
+            if (bootStatus.state === 'booting') {
+              bootStatus.state = 'ready';
+              bootStatus.readyAt = Date.now();
+            }
+            loaderEl.setAttribute('aria-busy', 'false');
+            loaderEl.setAttribute('aria-hidden', 'true');
+            loaderObserver.disconnect();
+            return;
+          }
+          if (
+            loaderStatusEl &&
+            /^(?:Failed to load|Error)/i.test(loaderStatusEl.textContent || '')
+          ) {
+            clearSlowBootTimer();
+            bootStatus.state = 'error';
+            loaderEl.setAttribute('role', 'alert');
+            loaderEl.setAttribute('aria-busy', 'false');
+            loaderStatusEl.classList.add('is-error');
+            if (loaderRetryEl) loaderRetryEl.hidden = false;
+          }
+        });
+
+        if (loaderEl) {
+          loaderObserver.observe(loaderEl, {
+            attributes: true,
+            attributeFilter: ['hidden', 'class'],
+            childList: true,
+            subtree: true,
+            characterData: true
+          });
+        }
+
+        window.addEventListener('vibestudio:ready', function () {
+          bootStatus.subsystems.hleRuntime = true;
+          clearSlowBootTimer();
+          if (bootStatus.state === 'booting') {
+            bootStatus.state = 'ready';
+            bootStatus.readyAt = Date.now();
+          }
+          if (loaderEl && !isLoaderVisible()) {
+            loaderEl.setAttribute('aria-busy', 'false');
+            loaderEl.setAttribute('aria-hidden', 'true');
+          }
+        });
+
+        var liveChannel = null;
+        if (typeof BroadcastChannel === 'function') {
+          try {
+            liveChannel = new BroadcastChannel('rbx-studio-live');
+            window.__vibeStudioLiveChannel = liveChannel;
+            liveChannel.addEventListener('message', function (ev) {
+              window.dispatchEvent(
+                new CustomEvent('vibestudio:live-message', { detail: ev.data })
+              );
+            });
+          } catch (_) {
+            liveChannel = null;
+          }
+        }
+
+        window.addEventListener(
+          'pagehide',
+          function () {
+            bootStatus.disposed = true;
+            clearSlowBootTimer();
+            loaderObserver.disconnect();
+            themeObserver.disconnect();
+            window.removeEventListener('error', onWindowError);
+            window.removeEventListener('unhandledrejection', onUnhandledRejection);
+            document.removeEventListener('keydown', onBannerEscape);
+            if (liveChannel) {
+              try {
+                liveChannel.close();
+              } catch (_) {}
+              liveChannel = null;
+            }
+          },
+          { once: true }
+        );
+      })();
+    </script>
+    <script>
+      import { bootLuauVmBridge } from '../lib/luau-vm-bridge';
+      import { bootStudioIntegrator } from '../lib/studio-integrator';
+      import { bootStudioRouter } from '../lib/studio-router';
+
+      type WinBootStatus = {
+        state: 'booting' | 'ready' | 'error';
+        subsystems: {
+          hleRuntime: boolean;
+          wasmUi: boolean;
+          router: boolean;
+          luauVm: boolean;
+          integrator: boolean;
+        };
+        errors: string[];
+        startedAt: number;
+        readyAt: number | null;
+        disposed: boolean;
+      };
+
+      const win = window as unknown as { __STUDIO_BOOT__?: WinBootStatus };
+      const bootStatus = win.__STUDIO_BOOT__;
+
+      function recordSubsystemError(source: string, err: unknown): void {
+        const msg = err instanceof Error ? err.message : String(err || 'Unknown error');
+        if (/^ResizeObserver loop (?:completed|limit exceeded)/i.test(msg)) return;
+        const full = `${source}: ${msg}`;
+        if (bootStatus && bootStatus.errors.length < 32) {
+          bootStatus.errors.push(full);
+        }
+        const errBannerEl = document.getElementById('studio-boot-error');
+        const errMsgEl = document.getElementById('studio-boot-error-msg');
+        if (errMsgEl && errBannerEl) {
+          errMsgEl.textContent = full;
+          errBannerEl.hidden = false;
+        }
+      }
+
+      let routerHandle: { destroy?: () => void } | null = null;
+      let integratorHandle: { destroy?: () => void } | null = null;
+      let tornDown = false;
+
+      try {
+        routerHandle = bootStudioRouter({ basePath: '/studiowin', applyInitial: false });
+        if (bootStatus) bootStatus.subsystems.router = true;
+      } catch (err) {
+        recordSubsystemError('studio-router', err);
+      }
+
+      void bootLuauVmBridge()
+        .then(() => {
+          if (bootStatus) bootStatus.subsystems.luauVm = true;
+        })
+        .catch((err) => {
+          recordSubsystemError('luau-vm-bridge', err);
+        });
+
+      void bootStudioIntegrator()
+        .then((handle) => {
+          if (tornDown) {
+            try {
+              handle?.destroy?.();
+            } catch {}
+            return;
+          }
+          integratorHandle = handle;
+          if (bootStatus) bootStatus.subsystems.integrator = true;
+        })
+        .catch((err) => {
+          recordSubsystemError('studio-integrator', err);
+        });
+
+      window.addEventListener(
+        'pagehide',
+        () => {
+          tornDown = true;
+          try {
+            integratorHandle?.destroy?.();
+          } catch {}
+          try {
+            routerHandle?.destroy?.();
+          } catch {}
+          integratorHandle = null;
+          routerHandle = null;
+        },
+        { once: true },
+      );
+    </script>
+    <script type="module" src="/vibestudio-runtime/vibestudio-runtime.js?v=20261225-hle2"></script>
+  </body>
+</html>

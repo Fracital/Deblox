@@ -1,0 +1,51 @@
+---
+// Static deep-link sub-routes under /studiowin/* (e.g. /studiowin/play, /studiowin/toolbox,
+// /studiowin/baseplate, /studiowin/boneheads, /studiowin/95206881, /studiowin/place/95206881,
+// /studiowin/view/home, /studiowin/home).
+// Renders the exact same Windows HLE Studio shell as /studiowin (flash-free dark mode theme
+// init, query/hash/route preservation, and noscript fallback) so direct navigation lands on
+// the target place or view without a redirect or blank flash.
+import StudioWinPage from '../studiowin.astro';
+import { STUDIO_PLACE_TEMPLATES } from '../../lib/studio-router';
+
+export function getStaticPaths() {
+  const routes = [
+    'start',
+    'play',
+    'toolbox',
+    'explorer',
+    'properties',
+    'output',
+    'debugger',
+    'scripts',
+    'script',
+    'place',
+    'home',
+    'model',
+    'avatar',
+    'test',
+    'view',
+    'plugins',
+    'ui',
+    'view/home',
+    'view/model',
+    'view/avatar',
+    'view/test',
+    'view/view',
+    'view/plugins',
+    'view/ui',
+    '1818',
+    'place/1818',
+    ...STUDIO_PLACE_TEMPLATES.flatMap((t) => [
+      t.placeId,
+      t.slug,
+      `place/${t.placeId}`,
+      `place/${t.slug}`,
+      ...(t.aliases ?? []).flatMap((a) => [a, `place/${a}`]),
+    ]),
+  ];
+  const unique = Array.from(new Set(routes.filter(Boolean)));
+  return unique.map((route) => ({ params: { route } }));
+}
+---
+<StudioWinPage />

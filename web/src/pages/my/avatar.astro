@@ -1,0 +1,2317 @@
+---
+import Shell from '../../layouts/Shell.astro';
+import '../../styles/avatar-editor.css';
+---
+<Shell title="Avatar Editor" activePath="/my/avatar">
+  <div class="rbx-av-page">
+    <div class="rbx-av-header">
+      <h1 class="rbx-av-title">Avatar Editor</h1>
+      <div class="rbx-av-header-actions">
+        <a href="/catalog" class="rbx-btn rbx-btn-sm">Get More</a>
+      </div>
+    </div>
+
+    <div id="av-guest-banner" class="rbx-av-guest-banner" hidden>
+      <span>Previewing as guest. Sign in or claim your account to save changes and outfits.</span>
+      <button id="av-guest-signin-btn" type="button" class="rbx-btn rbx-btn-primary rbx-btn-sm">Sign In</button>
+    </div>
+
+    <div class="rbx-av-layout">
+      <!-- Left sticky column (340px wide, 340x380px preview stage) -->
+      <aside class="rbx-av-aside">
+        <div class="rbx-av-stage">
+          <div id="av-viewport" class="rbx-av-viewport"></div>
+          <div id="av-stage-loading" class="rbx-av-stage-loading" aria-live="polite" aria-label="Loading 3D avatar">
+            <img id="av-stage-placeholder" class="rbx-av-stage-placeholder" alt="" hidden />
+            <span class="rbx-av-stage-spinner" aria-hidden="true"></span>
+          </div>
+          <div class="rbx-av-stage-top">
+            <span id="av-drag-hint" class="rbx-av-hint-pill">Drag to orbit · Scroll to zoom</span>
+            <span id="av-status-pill" class="rbx-av-hint-pill rbx-av-status-dirty" hidden>Unsaved</span>
+          </div>
+          <div class="rbx-av-rig-toggle" role="group" aria-label="Avatar rig type">
+            <button id="av-rig-r6" type="button" class="rbx-av-rig-btn" aria-pressed="false">R6</button>
+            <button id="av-rig-r15" type="button" class="rbx-av-rig-btn" aria-pressed="true">R15</button>
+          </div>
+          <div class="rbx-av-stage-controls" role="group" aria-label="3D preview controls">
+            <button id="av-autorotate-btn" type="button" class="rbx-av-ctrl-btn" aria-pressed="false" title="Toggle auto-rotate" aria-label="Toggle auto-rotate">Spin</button>
+            <button id="av-mode-toggle" type="button" class="rbx-av-ctrl-btn" aria-pressed="true" title="Switch 2D/3D view" aria-label="Switch between 2D and 3D preview">2D</button>
+            <button id="av-zoom-reset" type="button" class="rbx-av-ctrl-btn" title="Reset camera" aria-label="Reset camera">Reset</button>
+            <button id="av-export-btn" type="button" class="rbx-av-ctrl-btn" title="Download full-body PNG" aria-label="Download full-body PNG snapshot">PNG</button>
+          </div>
+        </div>
+
+        <div id="av-pose-bar" class="rbx-av-pose-bar" role="group" aria-label="3D avatar poses"></div>
+
+        <div class="rbx-av-meta-card">
+          <div class="rbx-av-meta-row">
+            <strong id="av-rig-label">R15 Avatar</strong>
+            <span id="av-wearing-count">Wearing 0 items</span>
+          </div>
+          <div class="rbx-av-save-row">
+            <button id="av-save-btn" type="button" class="rbx-av-save-btn">Save</button>
+            <button id="av-revert-btn" type="button" class="rbx-av-reset-btn" hidden>Revert</button>
+            <button id="av-reset-btn" type="button" class="rbx-av-reset-btn">Reset</button>
+          </div>
+        </div>
+
+        <div class="rbx-av-redraw-row">
+          <span>Avatar isn't loading correctly?</span>
+          <button id="av-redraw-btn" type="button" class="rbx-av-redraw-link">Redraw</button>
+        </div>
+      </aside>
+
+      <!-- Right column: Category Tabs + Sub-tabs + Currently Wearing + Panels + Item Grid -->
+      <section class="rbx-av-main">
+        <div id="av-tabs" class="rbx-av-tabs" role="tablist" aria-label="Avatar categories"></div>
+        <div id="av-subtabs" class="rbx-av-subtabs" role="group" aria-label="Category filters"></div>
+
+        <!-- Currently Wearing horizontal strip -->
+        <div class="rbx-av-panel">
+          <div class="rbx-av-panel-header" style="margin-bottom:8px">
+            <h2 class="rbx-av-panel-title" style="font-size:15px">Currently Wearing</h2>
+            <button id="av-clear-wearing" type="button" class="rbx-btn rbx-btn-sm" hidden>Unequip All</button>
+          </div>
+          <div id="av-wearing-strip" class="rbx-av-wearing-strip"></div>
+        </div>
+
+        <!-- Dynamic panel host (Skin Tone / Scale / Outfits / Animations / Items) -->
+        <div id="av-panel-host"></div>
+      </section>
+    </div>
+  </div>
+
+  <script is:inline>
+    (function () {
+      var img = document.getElementById('av-stage-placeholder');
+      var overlay = document.getElementById('av-stage-loading');
+      if (!img || !overlay) return;
+      try {
+        var s = window.__RBX_SSR_SESSION__;
+        var acctPrefix =
+          s && (s.accountId || s.userId || s.username)
+            ? 'rbx-avatar-headshot:' + String(s.accountId || s.userId || s.username) + ':'
+            : '';
+        var stores = [localStorage, sessionStorage];
+        var found = '';
+        for (var p = 0; p < (acctPrefix ? 2 : 1) && !found; p++) {
+          var prefix = p === 0 && acctPrefix ? acctPrefix : 'rbx-avatar-headshot:';
+          for (var si = 0; si < stores.length && !found; si++) {
+            var st = stores[si];
+            for (var i = 0; i < st.length; i++) {
+              var k = st.key(i);
+              if (k && k.indexOf(prefix) === 0) {
+                var val = st.getItem(k);
+                if (val && val.indexOf('data:image/png;base64,') === 0) {
+                  found = val;
+                  break;
+                }
+              }
+            }
+          }
+        }
+        if (found) {
+          img.src = found;
+          img.hidden = false;
+          overlay.dataset.hasPlaceholder = 'true';
+        }
+      } catch (_) {}
+    })();
+  </script>
+
+  <script>
+    import { ApiError, AvatarApi, MarketApi, apiFetch } from '../../lib/api';
+    import type { AvatarOutfit, AvatarState, MarketListing } from '../../lib/api';
+    import {
+      AVATAR_RULES_DEFAULT,
+      BRICK_COLOR_PALETTE,
+      DEFAULT_AVATAR_CONFIG,
+      MAX_OUTFIT_NAME_LEN,
+      buildBackendBodyColorsPayload,
+      renderAvatarThumbnail,
+      sanitizeAssetId,
+      sanitizeAvatarConfig,
+      sanitizeAvatarRules,
+      sanitizeHexColor,
+      sanitizeItemKey,
+      sanitizeOutfitName,
+      sanitizeScale,
+    } from '../../lib/avatar_renderer';
+    import type {
+      AvatarAssetRef,
+      AvatarConfig,
+      AvatarPartKey,
+      AvatarRigType,
+      AvatarRules,
+      AvatarScaleKey,
+    } from '../../lib/avatar_renderer';
+    import { avatarStateTo3DOptions, mountAvatar3D, renderAvatarHeadshotDataUrl } from '../../lib/avatar_3d';
+    import type { Avatar3DHandle, Avatar3DOptions, AvatarPose } from '../../lib/avatar_3d';
+
+    /* ---- Category & Sub-tab Taxonomy (1:1 Roblox) ---- */
+    type TabId = 'recent' | 'clothing' | 'accessories' | 'body' | 'animations' | 'outfits';
+
+    interface SubTabDef {
+      id: string;
+      label: string;
+    }
+
+    const TABS: Array<{ id: TabId; label: string; subtabs: SubTabDef[] }> = [
+      {
+        id: 'recent',
+        label: 'Recent',
+        subtabs: [
+          { id: 'all', label: 'All' },
+          { id: 'accessories', label: 'Accessories' },
+          { id: 'clothing', label: 'Clothing' },
+          { id: 'body', label: 'Body' },
+        ],
+      },
+      {
+        id: 'clothing',
+        label: 'Clothing',
+        subtabs: [
+          { id: 'shirts', label: 'Classic Shirts' },
+          { id: 'tshirts', label: 'Classic T-Shirts' },
+          { id: 'pants', label: 'Classic Pants' },
+          { id: 'sweaters', label: 'Sweaters' },
+          { id: 'jackets', label: 'Jackets' },
+        ],
+      },
+      {
+        id: 'accessories',
+        label: 'Accessories',
+        subtabs: [
+          { id: 'head', label: 'Head' },
+          { id: 'face', label: 'Face' },
+          { id: 'neck', label: 'Neck' },
+          { id: 'shoulder', label: 'Shoulder' },
+          { id: 'front', label: 'Front' },
+          { id: 'back', label: 'Back' },
+          { id: 'waist', label: 'Waist' },
+          { id: 'gear', label: 'Gear' },
+        ],
+      },
+      {
+        id: 'body',
+        label: 'Head & Body',
+        subtabs: [
+          { id: 'skintone', label: 'Skin Tone' },
+          { id: 'scale', label: 'Scale' },
+          { id: 'hair', label: 'Hair' },
+          { id: 'faces', label: 'Classic Faces' },
+          { id: 'heads', label: 'Classic Heads' },
+          { id: 'torsos', label: 'Torsos' },
+          { id: 'arms', label: 'Arms' },
+          { id: 'legs', label: 'Legs' },
+        ],
+      },
+      {
+        id: 'animations',
+        label: 'Animations',
+        subtabs: [
+          { id: 'idle', label: 'Idle' },
+          { id: 'walk', label: 'Walk' },
+          { id: 'run', label: 'Run' },
+          { id: 'jump', label: 'Jump' },
+          { id: 'fall', label: 'Fall' },
+          { id: 'climb', label: 'Climb' },
+          { id: 'swim', label: 'Swim' },
+        ],
+      },
+      {
+        id: 'outfits',
+        label: 'Characters',
+        subtabs: [
+          { id: 'saved', label: 'Creations' },
+          { id: 'presets', label: 'Preset' },
+        ],
+      },
+    ];
+
+    const SKIN_PARTS: Array<{ key: 'all' | AvatarPartKey; label: string; colorField?: keyof AvatarConfig['bodyColors'] }> = [
+      { key: 'all', label: 'All' },
+      { key: 'head', label: 'Head', colorField: 'headColor' },
+      { key: 'torso', label: 'Torso', colorField: 'torsoColor' },
+      { key: 'leftArm', label: 'Left Arm', colorField: 'leftArmColor' },
+      { key: 'rightArm', label: 'Right Arm', colorField: 'rightArmColor' },
+      { key: 'leftLeg', label: 'Left Leg', colorField: 'leftLegColor' },
+      { key: 'rightLeg', label: 'Right Leg', colorField: 'rightLegColor' },
+    ];
+
+    const SCALE_CONTROLS: Array<{ key: AvatarScaleKey; label: string }> = [
+      { key: 'height', label: 'Height' },
+      { key: 'width', label: 'Width' },
+      { key: 'depth', label: 'Depth' },
+      { key: 'head', label: 'Head' },
+      { key: 'proportion', label: 'Proportions' },
+      { key: 'bodyType', label: 'Body Type' },
+    ];
+
+    const POSE_OPTIONS: Array<{ id: AvatarPose; label: string }> = [
+      { id: 'idle', label: 'Idle' },
+      { id: 'walk', label: 'Walk' },
+      { id: 'run', label: 'Run' },
+      { id: 'jump', label: 'Jump' },
+      { id: 'fall', label: 'Fall' },
+      { id: 'sit', label: 'Sit' },
+      { id: 'apose', label: 'A-Pose' },
+      { id: 'tpose', label: 'T-Pose' },
+    ];
+
+    const ANIMATION_PACKS: Array<{ id: string; label: string; desc: string }> = [
+      { id: 'default', label: 'Default R15', desc: 'Classic Roblox stance and motion' },
+      { id: 'toy', label: 'Toy', desc: 'Springy action-figure bounce' },
+      { id: 'ninja', label: 'Ninja', desc: 'Agile stealth posture' },
+      { id: 'stylish', label: 'Stylish', desc: 'Confident runaway pose' },
+      { id: 'robot', label: 'Robot', desc: 'Crisp mechanical movement' },
+      { id: 'superhero', label: 'Superhero', desc: 'Heroic floating stance' },
+    ];
+
+    const DEMO_TRYON_ITEMS: Array<AvatarAssetRef & { owned: boolean }> = [
+      { itemKey: 'classic-cap', name: 'Roblox Classic Cap', category: 'accessories', subcategory: 'head', color: '#0D69AC', owned: false },
+      { itemKey: 'gold-crown', name: 'Golden Crown', category: 'accessories', subcategory: 'head', color: '#F5CD30', owned: false },
+      { itemKey: 'dark-shades', name: 'Midnight Shades', category: 'accessories', subcategory: 'face', color: '#1B2A35', owned: false },
+      { itemKey: 'spiky-hair', name: 'Brown Spiky Hair', category: 'body', subcategory: 'hair', color: '#694028', owned: false },
+      { itemKey: 'blue-hoodie', name: 'Cobalt Hoodie Jacket', category: 'clothing', subcategory: 'jackets', color: '#0D69AC', owned: false },
+      { itemKey: 'red-shirt', name: 'Builder Red Shirt', category: 'clothing', subcategory: 'shirts', color: '#C4281C', owned: false },
+      { itemKey: 'cargo-pants', name: 'Slate Cargo Pants', category: 'clothing', subcategory: 'pants', color: '#635F62', owned: false },
+      { itemKey: 'angel-wings', name: 'Sky Wings', category: 'accessories', subcategory: 'back', color: '#80BBDB', owned: false },
+      { itemKey: 'crimson-scarf', name: 'Crimson Scarf', category: 'accessories', subcategory: 'neck', color: '#C4281C', owned: false },
+      { itemKey: 'utility-belt', name: 'Builder Utility Belt', category: 'accessories', subcategory: 'waist', color: '#7C5C46', owned: false },
+    ];
+
+    /* ---- Safe DOM helpers (zero innerHTML for user/API data) ---- */
+    function clearEl(el: HTMLElement): void {
+      while (el.firstChild) el.removeChild(el.firstChild);
+    }
+
+    function safeImageUrl(raw: unknown): string | null {
+      if (typeof raw !== 'string') return null;
+      const s = raw.trim();
+      if (!s) return null;
+      if (s.startsWith('/') && !s.startsWith('//')) return s;
+      try {
+        const u = new URL(s);
+        if (u.protocol === 'https:' || u.protocol === 'http:') return u.toString();
+      } catch {
+        return null;
+      }
+      return null;
+    }
+
+    function formatApiError(err: unknown, fallback: string): string {
+      if (err instanceof ApiError && err.status === 429) {
+        const body = err.body as { retryAfter?: unknown } | null;
+        const wait =
+          body && typeof body.retryAfter === 'number' && Number.isFinite(body.retryAfter)
+            ? Math.max(1, Math.ceil(body.retryAfter))
+            : null;
+        return wait ? `Too many requests. Try again in ${wait}s.` : 'Too many requests. Please wait a moment.';
+      }
+      return err instanceof Error ? err.message : fallback;
+    }
+
+    function syncUrlParams(): void {
+      try {
+        const u = new URL(window.location.href);
+        u.searchParams.set('tab', activeTab);
+        u.searchParams.set('subtab', activeSubTab);
+        window.history.replaceState(null, '', u.pathname + u.search + u.hash);
+      } catch {
+        // ignore history errors
+      }
+    }
+
+    function toast(msg: string, kind: 'success' | 'info' | 'error' = 'info'): void {
+      window.rbxToast?.(msg, kind);
+    }
+
+    function promptSignIn(reason: string): void {
+      if (typeof window.rbxOpenClaimModal === 'function') {
+        window.rbxOpenClaimModal({ reason });
+      } else {
+        toast(reason, 'info');
+      }
+    }
+
+    const ITEM_KEY_TO_ASSET_ID: Record<string, string> = {
+      '144076511': '144076512',
+      '62234425': '62724852',
+      speed_coil: '99119158',
+      gravity_coil: '16688968',
+      bloxy_cola: '10472779',
+      linked_sword: '125013769',
+      shaggy: '20573078',
+      sparkle_time_fedora: '1285307',
+      classic_fedora: '1029025',
+      viking_helm: '1028859',
+      wizard_hat: '24112667',
+      laser_blaster: '130113146',
+      rocket_launcher: '32356064',
+      blue_steel_katana: '18017365',
+      dominus_empyreus: '21070012',
+      angel_wings: '192557913',
+      rainbow_wings: '15469503',
+      trollface_mask: '209995366',
+      epic_face: '42070576',
+      domino_crown: '1031429',
+      silver_king_of_the_night: '439945661',
+      ice_crown: '1081366',
+      clockwork_headphones: '1235488',
+      violet_valkyrie: '1402432199',
+      korblox_deathspeaker: '139607770',
+      valkyrie_helm: '1365767',
+    };
+
+    const KNOWN_ASSET_META: Record<string, { name: string; description: string; category: string }> = {
+      '62724852': {
+        name: 'Chestnut Bun',
+        description: 'Classic chestnut hair styled in a neat bun.',
+        category: 'hair',
+      },
+      '63690008': {
+        name: 'Pal Hair',
+        description: 'Classic spiked brown pal hair.',
+        category: 'hair',
+      },
+      '144076436': {
+        name: 'Jean Jacket with White Trim',
+        description: 'Classic blue denim jacket over a striped tee.',
+        category: 'shirt',
+      },
+      '144076512': {
+        name: 'Jeans',
+        description: 'Classic maroon jeans.',
+        category: 'pants',
+      },
+      '144076511': {
+        name: 'Jeans',
+        description: 'Classic maroon jeans.',
+        category: 'pants',
+      },
+      '144076358': {
+        name: 'Blue and Black Motorcycle Shirt',
+        description: 'Classic black jacket over a blue motorcycle tee.',
+        category: 'shirt',
+      },
+      '144076760': {
+        name: 'Dark Green Jeans',
+        description: 'Classic dark green jeans.',
+        category: 'pants',
+      },
+    };
+
+    const THUMB_STORAGE_KEY = 'rbx-asset-thumbs-v1';
+    const assetThumbCache = new Map<string, string>();
+    try {
+      const raw = sessionStorage.getItem(THUMB_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Record<string, string>;
+        for (const [k, v] of Object.entries(parsed)) {
+          const safe = safeImageUrl(v);
+          if (safe) assetThumbCache.set(k, safe);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    function persistThumbCache(): void {
+      try {
+        const obj: Record<string, string> = {};
+        assetThumbCache.forEach((v, k) => {
+          obj[k] = v;
+        });
+        sessionStorage.setItem(THUMB_STORAGE_KEY, JSON.stringify(obj));
+      } catch {
+        // ignore storage errors
+      }
+    }
+    const assetThumbInflight = new Map<string, Promise<string | null>>();
+    const pendingThumbIds = new Set<string>();
+    const pendingThumbResolvers = new Map<string, Array<(url: string | null) => void>>();
+    let thumbBatchTimer: number | null = null;
+    const assetDetailsCache = new Map<string, { name: string; description: string }>();
+    const assetDetailsInflight = new Map<string, Promise<{ name: string; description: string } | null>>();
+
+    function fetchAssetDetails(assetId: string): Promise<{ name: string; description: string } | null> {
+      if (KNOWN_ASSET_META[assetId]) {
+        return Promise.resolve({
+          name: KNOWN_ASSET_META[assetId].name,
+          description: KNOWN_ASSET_META[assetId].description,
+        });
+      }
+      if (assetDetailsCache.has(assetId)) return Promise.resolve(assetDetailsCache.get(assetId) || null);
+      const existing = assetDetailsInflight.get(assetId);
+      if (existing) return existing;
+      const p = apiFetch<{ Name?: string; Description?: string }>(
+        `/rbx/economy/v2/assets/${encodeURIComponent(assetId)}/details`,
+      )
+        .then((res) => {
+          const name = typeof res?.Name === 'string' && res.Name.trim() ? res.Name.trim() : '';
+          if (!name) return null;
+          const info = {
+            name: name.slice(0, 80),
+            description: typeof res?.Description === 'string' ? res.Description.trim().slice(0, 140) : '',
+          };
+          assetDetailsCache.set(assetId, info);
+          return info;
+        })
+        .catch(() => null)
+        .finally(() => {
+          assetDetailsInflight.delete(assetId);
+        });
+      assetDetailsInflight.set(assetId, p);
+      return p;
+    }
+
+    function extractNumericAssetId(item: AvatarAssetRef): string | null {
+      const key = String(item.itemKey || '').trim();
+      if (ITEM_KEY_TO_ASSET_ID[key]) return ITEM_KEY_TO_ASSET_ID[key];
+      if (/^\d{5,}$/.test(key)) return key;
+      if (typeof item.id === 'number' && Number.isFinite(item.id) && item.id >= 10000) {
+        const s = String(Math.floor(item.id));
+        return ITEM_KEY_TO_ASSET_ID[s] || s;
+      }
+      return null;
+    }
+
+    async function prefetchAssetThumbs(rawIds: string[]): Promise<void> {
+      const unique = Array.from(
+        new Set(
+          rawIds
+            .map((id) => ITEM_KEY_TO_ASSET_ID[id] || id)
+            .filter((id) => /^\d{5,}$/.test(id) && !assetThumbCache.has(id)),
+        ),
+      );
+      if (!unique.length) return;
+      let updated = false;
+      for (let i = 0; i < unique.length; i += 100) {
+        const chunk = unique.slice(i, i + 100);
+        try {
+          const res = await apiFetch<{ data?: Array<{ targetId?: number; state?: string; imageUrl?: string }> }>(
+            `/rbx/thumbnails/v1/assets?assetIds=${encodeURIComponent(chunk.join(','))}&size=150x150&format=Png`,
+          );
+          for (const entry of res?.data || []) {
+            const url = safeImageUrl(entry?.imageUrl);
+            if (entry?.targetId && url && (!entry.state || entry.state === 'Completed')) {
+              assetThumbCache.set(String(entry.targetId), url);
+              updated = true;
+            }
+          }
+        } catch {
+          // leave cache empty for failed entries
+        }
+      }
+      if (updated) persistThumbCache();
+    }
+
+    function resolveCatalogThumbUrl(item: AvatarAssetRef & { thumbUrl?: string | null }): string | null {
+      const direct = safeImageUrl(item.thumbUrl);
+      if (direct) return direct;
+      const numId = extractNumericAssetId(item);
+      if (numId) {
+        if (assetThumbCache.has(numId)) return assetThumbCache.get(numId) || null;
+      }
+      const fromCatalog = catalogItems.find((c) => c.itemKey === item.itemKey);
+      if (fromCatalog?.thumbUrl) {
+        const catSafe = safeImageUrl(fromCatalog.thumbUrl);
+        if (catSafe) return catSafe;
+      }
+      return null;
+    }
+
+    function flushThumbBatch(): void {
+      thumbBatchTimer = null;
+      const batch = Array.from(pendingThumbIds);
+      pendingThumbIds.clear();
+      if (!batch.length) return;
+      void prefetchAssetThumbs(batch).finally(() => {
+        for (const id of batch) {
+          const url = assetThumbCache.get(id) || null;
+          const resolvers = pendingThumbResolvers.get(id) || [];
+          pendingThumbResolvers.delete(id);
+          assetThumbInflight.delete(id);
+          for (const resolve of resolvers) resolve(url);
+        }
+      });
+    }
+
+    function fetchAssetThumb(assetId: string): Promise<string | null> {
+      const normalized = ITEM_KEY_TO_ASSET_ID[assetId] || assetId;
+      if (assetThumbCache.has(normalized)) return Promise.resolve(assetThumbCache.get(normalized) || null);
+      const existing = assetThumbInflight.get(normalized);
+      if (existing) return existing;
+      const p = new Promise<string | null>((resolve) => {
+        const list = pendingThumbResolvers.get(normalized) || [];
+        list.push(resolve);
+        pendingThumbResolvers.set(normalized, list);
+        pendingThumbIds.add(normalized);
+        if (thumbBatchTimer === null) {
+          thumbBatchTimer = window.setTimeout(flushThumbBatch, 40);
+        }
+      });
+      assetThumbInflight.set(normalized, p);
+      return p;
+    }
+
+    function populateItemThumb(
+      thumbEl: HTMLElement,
+      item: AvatarAssetRef & { thumbUrl?: string | null },
+    ): void {
+      const makeImg = (src: string): HTMLImageElement => {
+        const img = document.createElement('img');
+        if (src.startsWith('http://') || src.startsWith('https://')) {
+          img.crossOrigin = 'anonymous';
+        }
+        img.src = src;
+        img.alt = item.name || item.itemKey;
+        img.decoding = 'async';
+        img.style.width = '100%';
+        img.style.height = '100%';
+        img.style.objectFit = 'contain';
+        img.onerror = () => {
+          img.onerror = null;
+          img.src = '/thumbs/guest-classic.png';
+        };
+        return img;
+      };
+
+      const immediate = resolveCatalogThumbUrl(item);
+      if (immediate) {
+        thumbEl.style.background = 'var(--color-surface-0)';
+        thumbEl.appendChild(makeImg(immediate));
+        return;
+      }
+
+      const numId = extractNumericAssetId(item);
+      if (numId) {
+        thumbEl.style.background = 'var(--color-surface-100)';
+        void fetchAssetThumb(numId).then((url) => {
+          if (!url || !thumbEl.isConnected) return;
+          thumbEl.style.background = 'var(--color-surface-0)';
+          const badge = thumbEl.querySelector('.rbx-av-item-badge');
+          clearEl(thumbEl);
+          thumbEl.appendChild(makeImg(url));
+          if (badge) thumbEl.appendChild(badge);
+        });
+        return;
+      }
+
+      const fallbackImg = makeImg('/thumbs/guest-classic.png');
+      thumbEl.style.background = 'var(--color-surface-100)';
+      thumbEl.appendChild(fallbackImg);
+    }
+
+    /* ---- State ---- */
+    let rules: AvatarRules = AVATAR_RULES_DEFAULT;
+    let config: AvatarConfig = sanitizeAvatarConfig(DEFAULT_AVATAR_CONFIG);
+    let lastSavedConfig: AvatarConfig | null = null;
+    let dirty = false;
+    let isAuthed = false;
+    let activeTab: TabId = 'body';
+    let activeSubTab = 'skintone';
+    let activePose: AvatarPose = 'idle';
+    let autoRotate = false;
+    let selectedSkinPart: 'all' | AvatarPartKey = 'all';
+    let showAdvancedSkin = false;
+    let itemSearchQuery = '';
+    let ownedOnlyFilter = false;
+    let pendingDeleteOutfitId: number | null = null;
+    let pendingDeleteTimer: number | null = null;
+    let outfits: AvatarOutfit[] = [];
+    let catalogItems: Array<AvatarAssetRef & { owned: boolean; thumbUrl?: string | null }> = [];
+    let ownedKeys = new Set<string>();
+
+    const viewportEl = document.getElementById('av-viewport');
+    const poseBarEl = document.getElementById('av-pose-bar');
+    const tabsEl = document.getElementById('av-tabs');
+    const subtabsEl = document.getElementById('av-subtabs');
+    const wearingStripEl = document.getElementById('av-wearing-strip');
+    const clearWearingBtn = document.getElementById('av-clear-wearing') as HTMLButtonElement | null;
+    const panelHostEl = document.getElementById('av-panel-host');
+    const rigLabelEl = document.getElementById('av-rig-label');
+    const wearingCountEl = document.getElementById('av-wearing-count');
+    const statusPillEl = document.getElementById('av-status-pill');
+    const dragHintEl = document.getElementById('av-drag-hint');
+    const guestBannerEl = document.getElementById('av-guest-banner');
+    const guestSignInBtn = document.getElementById('av-guest-signin-btn') as HTMLButtonElement | null;
+    const rigR6Btn = document.getElementById('av-rig-r6') as HTMLButtonElement | null;
+    const rigR15Btn = document.getElementById('av-rig-r15') as HTMLButtonElement | null;
+    const autoRotateBtn = document.getElementById('av-autorotate-btn') as HTMLButtonElement | null;
+    const modeToggleBtn = document.getElementById('av-mode-toggle') as HTMLButtonElement | null;
+    const zoomResetBtn = document.getElementById('av-zoom-reset') as HTMLButtonElement | null;
+    const exportBtn = document.getElementById('av-export-btn') as HTMLButtonElement | null;
+    const saveBtn = document.getElementById('av-save-btn') as HTMLButtonElement | null;
+    const revertBtn = document.getElementById('av-revert-btn') as HTMLButtonElement | null;
+    const resetBtn = document.getElementById('av-reset-btn') as HTMLButtonElement | null;
+    const redrawBtn = document.getElementById('av-redraw-btn') as HTMLButtonElement | null;
+
+    const STARTER_PRESETS: Record<'girl' | 'boy' | 'classic', { label: string; config: Partial<AvatarConfig> }> = {
+      girl: {
+        label: 'Starter Girl',
+        config: {
+          rigType: 'R15',
+          bodyColors: {
+            headColor: '#A3A2A5',
+            torsoColor: '#A3A2A5',
+            leftArmColor: '#A3A2A5',
+            rightArmColor: '#A3A2A5',
+            leftLegColor: '#A3A2A5',
+            rightLegColor: '#A3A2A5',
+          },
+          scales: {
+            height: 1.0,
+            width: 0.9,
+            head: 1.0,
+            proportion: 0.0,
+            bodyType: 0.0,
+            depth: 0.9,
+          },
+          wearing: [
+            { id: 62724852, itemKey: '62724852', name: 'Chestnut Bun', category: 'hair' },
+            { id: 144076436, itemKey: '144076436', name: 'Jean Jacket with White Trim', category: 'shirt' },
+            { id: 144076512, itemKey: '144076512', name: 'Jeans', category: 'pants' },
+          ],
+        },
+      },
+      boy: {
+        label: 'Starter Boy',
+        config: {
+          rigType: 'R15',
+          bodyColors: {
+            headColor: '#A3A2A5',
+            torsoColor: '#A3A2A5',
+            leftArmColor: '#A3A2A5',
+            rightArmColor: '#A3A2A5',
+            leftLegColor: '#A3A2A5',
+            rightLegColor: '#A3A2A5',
+          },
+          scales: {
+            height: 1.0,
+            width: 1.0,
+            head: 1.0,
+            proportion: 0.0,
+            bodyType: 0.0,
+            depth: 1.0,
+          },
+          wearing: [
+            { id: 63690008, itemKey: '63690008', name: 'Pal Hair', category: 'hair' },
+            { id: 144076358, itemKey: '144076358', name: 'Blue and Black Motorcycle Shirt', category: 'shirt' },
+            { id: 144076760, itemKey: '144076760', name: 'Dark Green Jeans', category: 'pants' },
+          ],
+        },
+      },
+      classic: {
+        label: 'Classic',
+        config: {
+          rigType: 'R6',
+          bodyColors: {
+            headColor: '#F5CD30',
+            torsoColor: '#0D69AC',
+            leftArmColor: '#F5CD30',
+            rightArmColor: '#F5CD30',
+            leftLegColor: '#A4BD47',
+            rightLegColor: '#A4BD47',
+          },
+          scales: {
+            height: 1.0,
+            width: 1.0,
+            head: 1.0,
+            proportion: 0.0,
+            bodyType: 0.0,
+            depth: 1.0,
+          },
+        },
+      },
+    };
+
+    function configTo3DOptions(cfg: AvatarConfig): Avatar3DOptions {
+      return {
+        rigType: cfg.rigType,
+        pose: activePose,
+        headColor: cfg.bodyColors.headColor,
+        torsoColor: cfg.bodyColors.torsoColor,
+        leftArmColor: cfg.bodyColors.leftArmColor,
+        rightArmColor: cfg.bodyColors.rightArmColor,
+        leftLegColor: cfg.bodyColors.leftLegColor,
+        rightLegColor: cfg.bodyColors.rightLegColor,
+        heightScale: cfg.scales.height,
+        widthScale: cfg.scales.width,
+        headScale: cfg.scales.head,
+        depthScale: cfg.scales.depth,
+        proportionScale: cfg.scales.proportion,
+        bodyTypeScale: cfg.scales.bodyType,
+        wearing: cfg.wearing,
+        autoRotate,
+        idleAnimation: true,
+        showControls: true,
+      };
+    }
+
+    let renderer: Avatar3DHandle | null = null;
+    const stageLoadingEl = document.getElementById('av-stage-loading');
+    const hideStageLoading = (): void => {
+      if (!stageLoadingEl || stageLoadingEl.dataset.ready === 'true') return;
+      stageLoadingEl.dataset.ready = 'true';
+      window.setTimeout(() => {
+        stageLoadingEl.hidden = true;
+      }, 220);
+    };
+    if (viewportEl) {
+      renderer = mountAvatar3D(viewportEl, {
+        ...configTo3DOptions(config),
+        defaultYaw: 0,
+        showControls: true,
+        initialMode: '3d',
+        onModeChange: (mode) => {
+          if (modeToggleBtn) {
+            modeToggleBtn.textContent = mode === '3d' ? '2D' : '3D';
+            modeToggleBtn.setAttribute('aria-pressed', String(mode === '3d'));
+          }
+          if (dragHintEl) {
+            dragHintEl.textContent = mode === '3d' ? 'Drag to orbit · Scroll to zoom' : '2D Preview';
+          }
+        },
+      });
+      if (stageLoadingEl) {
+        let attempts = 0;
+        const waitForFirstFrame = (): void => {
+          const canvas = viewportEl.querySelector('canvas');
+          if ((canvas && canvas.width > 0 && canvas.height > 0) || attempts >= 60) {
+            window.requestAnimationFrame(() => {
+              window.requestAnimationFrame(hideStageLoading);
+            });
+            return;
+          }
+          attempts += 1;
+          window.requestAnimationFrame(waitForFirstFrame);
+        };
+        window.requestAnimationFrame(waitForFirstFrame);
+      }
+    } else {
+      hideStageLoading();
+    }
+
+    function cloneConfig(cfg: AvatarConfig): AvatarConfig {
+      return sanitizeAvatarConfig(
+        {
+          rigType: cfg.rigType,
+          bodyColors: { ...cfg.bodyColors },
+          scales: { ...cfg.scales },
+          wearing: cfg.wearing.map((w) => ({ ...w })),
+          animation: cfg.animation,
+        },
+        rules,
+      );
+    }
+
+    function markDirty(next: boolean): void {
+      dirty = next;
+      if (statusPillEl) statusPillEl.hidden = !dirty;
+      if (saveBtn) saveBtn.textContent = dirty ? 'Save*' : 'Save';
+      if (revertBtn) revertBtn.hidden = !(dirty && lastSavedConfig);
+    }
+
+    function syncGuestBanner(): void {
+      if (guestBannerEl) guestBannerEl.hidden = isAuthed;
+    }
+
+    function renderPoseBar(): void {
+      if (!poseBarEl) return;
+      clearEl(poseBarEl);
+      for (const pose of POSE_OPTIONS) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'rbx-av-pose-btn';
+        btn.textContent = pose.label;
+        btn.setAttribute('aria-pressed', String(activePose === pose.id));
+        btn.addEventListener('click', () => {
+          activePose = pose.id;
+          renderer?.setPose(activePose);
+          renderPoseBar();
+        });
+        poseBarEl.appendChild(btn);
+      }
+    }
+
+    function syncStageHud(): void {
+      const isR6 = config.rigType === 'R6';
+      rigR6Btn?.setAttribute('aria-pressed', String(isR6));
+      rigR15Btn?.setAttribute('aria-pressed', String(!isR6));
+      if (autoRotateBtn) autoRotateBtn.setAttribute('aria-pressed', String(autoRotate));
+      if (rigLabelEl) rigLabelEl.textContent = `${config.rigType} Avatar`;
+      if (wearingCountEl) {
+        const n = config.wearing.length;
+        wearingCountEl.textContent = `Wearing ${n} item${n === 1 ? '' : 's'}`;
+      }
+      if (clearWearingBtn) {
+        clearWearingBtn.hidden = config.wearing.length === 0;
+      }
+      syncGuestBanner();
+      renderer?.update(configTo3DOptions(config));
+    }
+
+    function setRig(rig: AvatarRigType): void {
+      if (config.rigType === rig) return;
+      config.rigType = rig;
+      markDirty(true);
+      syncStageHud();
+      if (activeTab === 'body' && activeSubTab === 'scale') {
+        renderActivePanel();
+      }
+    }
+
+    function toggleItemEquip(item: AvatarAssetRef): void {
+      const key = sanitizeItemKey(item.itemKey);
+      if (!key) return;
+      const exists = config.wearing.some((w) => w.itemKey === key);
+      if (exists) {
+        config.wearing = config.wearing.filter((w) => w.itemKey !== key);
+      } else {
+        config.wearing = [
+          ...config.wearing,
+          {
+            id: sanitizeAssetId(item.id) ?? undefined,
+            itemKey: key,
+            name: (item.name || key).slice(0, 80),
+            category: item.category,
+            subcategory: item.subcategory,
+            color: item.color ? sanitizeHexColor(item.color) : undefined,
+          },
+        ];
+      }
+      markDirty(true);
+      syncStageHud();
+      renderWearingStrip();
+      renderActivePanel();
+    }
+
+    /* ---- Render Functions (strictly DOM APIs, zero innerHTML) ---- */
+    function selectTab(tabId: TabId, subTabId?: string, focusActive = false): void {
+      const def = TABS.find((t) => t.id === tabId) || TABS[0];
+      activeTab = def.id;
+      activeSubTab =
+        subTabId && def.subtabs.some((s) => s.id === subTabId) ? subTabId : def.subtabs[0].id;
+      pendingDeleteOutfitId = null;
+      if (pendingDeleteTimer !== null) {
+        window.clearTimeout(pendingDeleteTimer);
+        pendingDeleteTimer = null;
+      }
+      syncUrlParams();
+      renderTabs();
+      renderSubTabs();
+      renderActivePanel();
+      if (focusActive && tabsEl) {
+        const activeBtn = tabsEl.querySelector<HTMLButtonElement>('[aria-selected="true"]');
+        activeBtn?.focus();
+      }
+    }
+
+    function renderTabs(): void {
+      if (!tabsEl) return;
+      clearEl(tabsEl);
+      TABS.forEach((tab, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'rbx-av-tab';
+        btn.setAttribute('role', 'tab');
+        const selected = tab.id === activeTab;
+        btn.setAttribute('aria-selected', String(selected));
+        btn.tabIndex = selected ? 0 : -1;
+        btn.textContent = tab.label;
+        btn.addEventListener('click', () => selectTab(tab.id));
+        btn.addEventListener('keydown', (e) => {
+          let nextIdx = -1;
+          if (e.key === 'ArrowRight') nextIdx = (idx + 1) % TABS.length;
+          else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + TABS.length) % TABS.length;
+          else if (e.key === 'Home') nextIdx = 0;
+          else if (e.key === 'End') nextIdx = TABS.length - 1;
+          if (nextIdx >= 0) {
+            e.preventDefault();
+            selectTab(TABS[nextIdx].id, undefined, true);
+          }
+        });
+        tabsEl.appendChild(btn);
+      });
+    }
+
+    function renderSubTabs(): void {
+      if (!subtabsEl) return;
+      clearEl(subtabsEl);
+      const tabDef = TABS.find((t) => t.id === activeTab);
+      if (!tabDef || tabDef.subtabs.length <= 1) {
+        subtabsEl.hidden = true;
+        return;
+      }
+      subtabsEl.hidden = false;
+      for (const st of tabDef.subtabs) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'rbx-av-subtab';
+        btn.setAttribute('aria-pressed', String(st.id === activeSubTab));
+        btn.textContent = st.label;
+        btn.addEventListener('click', () => {
+          activeSubTab = st.id;
+          if (
+            activeTab === 'animations' &&
+            (st.id === 'idle' || st.id === 'walk' || st.id === 'run' || st.id === 'jump' || st.id === 'fall')
+          ) {
+            activePose = st.id;
+            renderer?.setPose(activePose);
+            renderPoseBar();
+          }
+          syncUrlParams();
+          renderSubTabs();
+          renderActivePanel();
+        });
+        subtabsEl.appendChild(btn);
+      }
+    }
+
+    function renderWearingStrip(): void {
+      if (!wearingStripEl) return;
+      clearEl(wearingStripEl);
+      if (!config.wearing.length) {
+        const msg = document.createElement('span');
+        msg.className = 'rbx-av-empty-inline';
+        msg.textContent = 'You are not wearing any items.';
+        wearingStripEl.appendChild(msg);
+        return;
+      }
+      for (const item of config.wearing) {
+        const chip = document.createElement('div');
+        chip.className = 'rbx-av-wearing-chip';
+        chip.title = `Click to unequip ${item.name || KNOWN_ASSET_META[item.itemKey]?.name || item.itemKey}`;
+        chip.addEventListener('click', () => toggleItemEquip(item));
+
+        const thumb = document.createElement('div');
+        thumb.className = 'rbx-av-wearing-thumb';
+        populateItemThumb(thumb, item);
+
+        const info = document.createElement('div');
+        info.className = 'rbx-av-wearing-info';
+
+        const nameEl = document.createElement('span');
+        nameEl.className = 'rbx-av-wearing-name';
+        nameEl.textContent = item.name || KNOWN_ASSET_META[item.itemKey]?.name || item.itemKey;
+        nameEl.title = nameEl.textContent;
+        info.appendChild(nameEl);
+
+        if (item.category) {
+          const catEl = document.createElement('span');
+          catEl.className = 'rbx-av-wearing-cat';
+          catEl.textContent = item.category;
+          info.appendChild(catEl);
+        }
+
+        const rmBtn = document.createElement('button');
+        rmBtn.type = 'button';
+        rmBtn.className = 'rbx-av-wearing-remove';
+        rmBtn.setAttribute('aria-label', `Remove ${nameEl.textContent}`);
+        rmBtn.textContent = '×';
+        rmBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleItemEquip(item);
+        });
+
+        chip.appendChild(thumb);
+        chip.appendChild(info);
+        chip.appendChild(rmBtn);
+        wearingStripEl.appendChild(chip);
+      }
+    }
+
+    function renderSkinTonePanel(host: HTMLElement): void {
+      const panel = document.createElement('div');
+      panel.className = 'rbx-av-panel';
+
+      const header = document.createElement('div');
+      header.className = 'rbx-av-panel-header';
+      const title = document.createElement('h2');
+      title.className = 'rbx-av-panel-title';
+      title.textContent = 'Skin Tone';
+      const headerActions = document.createElement('div');
+      headerActions.className = 'rbx-av-panel-tools';
+      const resetColorsBtn = document.createElement('button');
+      resetColorsBtn.type = 'button';
+      resetColorsBtn.className = 'rbx-btn rbx-btn-sm';
+      resetColorsBtn.textContent = 'Reset Colors';
+      resetColorsBtn.addEventListener('click', () => {
+        config.bodyColors = { ...DEFAULT_AVATAR_CONFIG.bodyColors };
+        markDirty(true);
+        syncStageHud();
+        renderActivePanel();
+      });
+      const advBtn = document.createElement('button');
+      advBtn.type = 'button';
+      advBtn.className = 'rbx-btn rbx-btn-sm';
+      advBtn.setAttribute('aria-expanded', String(showAdvancedSkin));
+      advBtn.textContent = showAdvancedSkin ? 'Simple' : 'Advanced';
+      advBtn.addEventListener('click', () => {
+        showAdvancedSkin = !showAdvancedSkin;
+        if (!showAdvancedSkin) selectedSkinPart = 'all';
+        renderActivePanel();
+      });
+      headerActions.appendChild(resetColorsBtn);
+      headerActions.appendChild(advBtn);
+      header.appendChild(title);
+      header.appendChild(headerActions);
+      panel.appendChild(header);
+
+      // Advanced per-body-part selector (collapsible like Roblox.com)
+      if (showAdvancedSkin) {
+        const partBar = document.createElement('div');
+        partBar.className = 'rbx-av-part-selector';
+        partBar.setAttribute('role', 'group');
+        partBar.setAttribute('aria-label', 'Body part selector');
+
+        for (const part of SKIN_PARTS) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'rbx-av-part-btn';
+          btn.setAttribute('aria-pressed', String(selectedSkinPart === part.key));
+
+          if (part.colorField) {
+            const dot = document.createElement('span');
+            dot.className = 'rbx-av-part-dot';
+            dot.style.background = sanitizeHexColor(config.bodyColors[part.colorField]);
+            btn.appendChild(dot);
+          }
+
+          const lbl = document.createElement('span');
+          lbl.textContent = part.label;
+          btn.appendChild(lbl);
+
+          btn.addEventListener('click', () => {
+            selectedSkinPart = part.key;
+            renderActivePanel();
+          });
+          partBar.appendChild(btn);
+        }
+        panel.appendChild(partBar);
+      }
+
+      // 32-swatch BrickColor grid
+      const partHexes = [
+        config.bodyColors.headColor,
+        config.bodyColors.torsoColor,
+        config.bodyColors.leftArmColor,
+        config.bodyColors.rightArmColor,
+        config.bodyColors.leftLegColor,
+        config.bodyColors.rightLegColor,
+      ].map((c) => sanitizeHexColor(c).toUpperCase());
+      const allSameColor = partHexes.every((c) => c === partHexes[0]);
+      const activeColor =
+        selectedSkinPart === 'all'
+          ? config.bodyColors.headColor
+          : config.bodyColors[`${selectedSkinPart}Color` as keyof AvatarConfig['bodyColors']];
+
+      if (selectedSkinPart === 'all' && !allSameColor) {
+        const mixedNote = document.createElement('p');
+        mixedNote.className = 'rbx-av-empty-inline';
+        mixedNote.style.margin = '0 0 10px';
+        mixedNote.textContent = 'Mixed body colors active. Pick a swatch to apply to all parts or use Advanced.';
+        panel.appendChild(mixedNote);
+      }
+
+      const applySkinColor = (rawHex: string): void => {
+        const hex = sanitizeHexColor(rawHex);
+        if (selectedSkinPart === 'all') {
+          config.bodyColors.headColor = hex;
+          config.bodyColors.torsoColor = hex;
+          config.bodyColors.leftArmColor = hex;
+          config.bodyColors.rightArmColor = hex;
+          config.bodyColors.leftLegColor = hex;
+          config.bodyColors.rightLegColor = hex;
+        } else {
+          const field = `${selectedSkinPart}Color` as keyof AvatarConfig['bodyColors'];
+          config.bodyColors[field] = hex;
+        }
+        markDirty(true);
+        syncStageHud();
+      };
+
+      const grid = document.createElement('div');
+      grid.className = 'rbx-av-swatch-grid';
+
+      for (const swatch of BRICK_COLOR_PALETTE) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'rbx-av-swatch';
+        btn.style.backgroundColor = swatch.hex;
+        btn.title = `${swatch.name} (#${swatch.id})`;
+        btn.setAttribute('aria-label', `${swatch.name} (${swatch.hex})`);
+        const isActive =
+          (selectedSkinPart !== 'all' || allSameColor) &&
+          activeColor.toUpperCase() === swatch.hex.toUpperCase();
+        btn.setAttribute('aria-pressed', String(isActive));
+
+        if (isActive) {
+          const check = document.createElement('span');
+          check.className = 'rbx-av-swatch-check';
+          check.textContent = '✓';
+          btn.appendChild(check);
+        }
+
+        btn.addEventListener('click', () => {
+          applySkinColor(swatch.hex);
+          renderActivePanel();
+        });
+
+        grid.appendChild(btn);
+      }
+
+      panel.appendChild(grid);
+
+      if (showAdvancedSkin) {
+        const customRow = document.createElement('div');
+        customRow.className = 'rbx-av-custom-color-row';
+        const customLbl = document.createElement('label');
+        customLbl.htmlFor = 'av-custom-hex';
+        customLbl.className = 'rbx-av-scale-label';
+        customLbl.textContent = 'Custom Hex';
+
+        const colorPicker = document.createElement('input');
+        colorPicker.type = 'color';
+        colorPicker.className = 'rbx-av-color-picker';
+        colorPicker.value = sanitizeHexColor(activeColor);
+        colorPicker.setAttribute('aria-label', 'Pick custom body color');
+
+        const hexInput = document.createElement('input');
+        hexInput.id = 'av-custom-hex';
+        hexInput.type = 'text';
+        hexInput.className = 'rbx-av-item-search';
+        hexInput.style.width = '110px';
+        hexInput.maxLength = 7;
+        hexInput.value = sanitizeHexColor(activeColor).toUpperCase();
+        hexInput.placeholder = '#F5CD30';
+
+        colorPicker.addEventListener('input', () => {
+          hexInput.value = colorPicker.value.toUpperCase();
+          applySkinColor(colorPicker.value);
+        });
+        colorPicker.addEventListener('change', () => {
+          renderActivePanel();
+        });
+        hexInput.addEventListener('change', () => {
+          const clean = sanitizeHexColor(hexInput.value, sanitizeHexColor(activeColor));
+          hexInput.value = clean.toUpperCase();
+          colorPicker.value = clean;
+          applySkinColor(clean);
+          renderActivePanel();
+        });
+
+        customRow.appendChild(customLbl);
+        customRow.appendChild(colorPicker);
+        customRow.appendChild(hexInput);
+        panel.appendChild(customRow);
+      }
+
+      host.appendChild(panel);
+    }
+
+    function renderScalePanel(host: HTMLElement): void {
+      const panel = document.createElement('div');
+      panel.className = 'rbx-av-panel';
+
+      const header = document.createElement('div');
+      header.className = 'rbx-av-panel-header';
+      const title = document.createElement('h2');
+      title.className = 'rbx-av-panel-title';
+      title.textContent = 'Scaling';
+      const resetAll = document.createElement('button');
+      resetAll.type = 'button';
+      resetAll.className = 'rbx-btn rbx-btn-sm';
+      resetAll.textContent = 'Reset Scales';
+      resetAll.addEventListener('click', () => {
+        config.scales = { ...DEFAULT_AVATAR_CONFIG.scales };
+        markDirty(true);
+        syncStageHud();
+        renderActivePanel();
+      });
+      header.appendChild(title);
+      header.appendChild(resetAll);
+      panel.appendChild(header);
+
+      if (config.rigType === 'R6') {
+        const note = document.createElement('p');
+        note.className = 'rbx-av-empty-inline';
+        note.style.margin = '0 0 12px';
+        note.textContent = 'Scaling applies visually to R15 rigs. Switch to R15 on the preview stage to see live changes.';
+        panel.appendChild(note);
+      }
+
+      const list = document.createElement('div');
+      list.className = 'rbx-av-scales';
+
+      for (const sc of SCALE_CONTROLS) {
+        const rule = rules.scales[sc.key] || AVATAR_RULES_DEFAULT.scales[sc.key];
+        const row = document.createElement('div');
+        row.className = 'rbx-av-scale-row';
+
+        const head = document.createElement('div');
+        head.className = 'rbx-av-scale-head';
+        const label = document.createElement('label');
+        label.className = 'rbx-av-scale-label';
+        label.htmlFor = `av-scale-${sc.key}`;
+        label.textContent = sc.label;
+
+        const val = document.createElement('span');
+        val.className = 'rbx-av-scale-val';
+        val.textContent = config.scales[sc.key].toFixed(2);
+        head.appendChild(label);
+        head.appendChild(val);
+
+        const input = document.createElement('input');
+        input.id = `av-scale-${sc.key}`;
+        input.type = 'range';
+        input.className = 'rbx-av-scale-input';
+        input.min = String(rule.min);
+        input.max = String(rule.max);
+        input.step = String(rule.increment || 0.01);
+        input.value = String(config.scales[sc.key]);
+        input.addEventListener('input', () => {
+          const nextVal = sanitizeScale(sc.key, Number(input.value), rules);
+          config.scales[sc.key] = nextVal;
+          val.textContent = nextVal.toFixed(2);
+          markDirty(true);
+          syncStageHud();
+        });
+
+        const bounds = document.createElement('div');
+        bounds.className = 'rbx-av-scale-bounds';
+        const minLbl = document.createElement('span');
+        minLbl.textContent = rule.min.toFixed(2);
+        const maxLbl = document.createElement('span');
+        maxLbl.textContent = rule.max.toFixed(2);
+        bounds.appendChild(minLbl);
+        bounds.appendChild(maxLbl);
+
+        row.appendChild(head);
+        row.appendChild(input);
+        row.appendChild(bounds);
+        list.appendChild(row);
+      }
+
+      panel.appendChild(list);
+      host.appendChild(panel);
+    }
+
+    function renderAnimationsPanel(host: HTMLElement): void {
+      const panel = document.createElement('div');
+      panel.className = 'rbx-av-panel';
+
+      const header = document.createElement('div');
+      header.className = 'rbx-av-panel-header';
+      const title = document.createElement('h2');
+      title.className = 'rbx-av-panel-title';
+      title.textContent = `Animations · ${activeSubTab.charAt(0).toUpperCase() + activeSubTab.slice(1)}`;
+      header.appendChild(title);
+      panel.appendChild(header);
+
+      const grid = document.createElement('div');
+      grid.className = 'rbx-av-anim-grid';
+
+      for (const pack of ANIMATION_PACKS) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'rbx-av-anim-card';
+        const active = (config.animation || 'default') === pack.id;
+        card.setAttribute('aria-pressed', String(active));
+
+        const t = document.createElement('span');
+        t.className = 'rbx-av-anim-title';
+        t.textContent = pack.label;
+        const d = document.createElement('span');
+        d.className = 'rbx-av-anim-sub';
+        d.textContent = pack.desc;
+
+        card.appendChild(t);
+        card.appendChild(d);
+        card.addEventListener('click', () => {
+          config.animation = pack.id;
+          markDirty(true);
+          renderActivePanel();
+          toast(`Selected ${pack.label} animation`, 'info');
+        });
+        grid.appendChild(card);
+      }
+
+      panel.appendChild(grid);
+      host.appendChild(panel);
+    }
+
+    function renderOutfitsPanel(host: HTMLElement): void {
+      const panel = document.createElement('div');
+      panel.className = 'rbx-av-panel';
+
+      const header = document.createElement('div');
+      header.className = 'rbx-av-panel-header';
+      const title = document.createElement('h2');
+      title.className = 'rbx-av-panel-title';
+      title.textContent = 'Saved Outfits';
+
+      const form = document.createElement('form');
+      form.className = 'rbx-av-outfit-form';
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'rbx-av-outfit-input';
+      input.placeholder = 'New outfit name...';
+      input.maxLength = MAX_OUTFIT_NAME_LEN;
+      input.required = true;
+      const submit = document.createElement('button');
+      submit.type = 'submit';
+      submit.className = 'rbx-btn rbx-btn-primary rbx-btn-sm';
+      submit.textContent = 'Create Outfit';
+      form.appendChild(input);
+      form.appendChild(submit);
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = sanitizeOutfitName(input.value);
+        if (!name) return;
+        if (!isAuthed) {
+          promptSignIn('Sign in or claim your account to save outfits.');
+          return;
+        }
+        submit.disabled = true;
+        try {
+          if (dirty) {
+            const ok = await persistAvatar({ silent: true });
+            if (!ok) {
+              submit.disabled = false;
+              return;
+            }
+          }
+          await AvatarApi.saveOutfit(name);
+          input.value = '';
+          toast(`Saved outfit "${name}"`, 'success');
+          await loadOutfits();
+          renderActivePanel();
+        } catch (err) {
+          toast(formatApiError(err, 'Failed to save outfit'), 'error');
+        } finally {
+          submit.disabled = false;
+        }
+      });
+
+      header.appendChild(title);
+      header.appendChild(form);
+      panel.appendChild(header);
+
+      if (!isAuthed) {
+        const msg = document.createElement('p');
+        msg.className = 'rbx-av-empty-inline';
+        msg.textContent = 'Sign in to create, apply, and delete saved outfits.';
+        panel.appendChild(msg);
+        host.appendChild(panel);
+        return;
+      }
+
+      if (!outfits.length) {
+        const msg = document.createElement('p');
+        msg.className = 'rbx-av-empty-inline';
+        msg.textContent = 'No saved outfits yet. Save your current look above.';
+        panel.appendChild(msg);
+        host.appendChild(panel);
+        return;
+      }
+
+      const grid = document.createElement('div');
+      grid.className = 'rbx-av-outfit-grid';
+
+      for (const o of outfits) {
+        const card = document.createElement('div');
+        card.className = 'rbx-av-outfit-card';
+
+        const thumb = document.createElement('div');
+        thumb.className = 'rbx-av-outfit-thumb';
+        const img = document.createElement('img');
+        const previewCfg = sanitizeAvatarConfig({
+          rigType: o.rigType,
+          bodyColors: o.bodyColors,
+          scales: o.scales,
+          wearing: o.wearing,
+        });
+        img.src = renderAvatarThumbnail(previewCfg, 160);
+        img.alt = sanitizeOutfitName(o.name) || 'Outfit preview';
+        thumb.appendChild(img);
+
+        const nameEl = document.createElement('div');
+        nameEl.className = 'rbx-av-outfit-name';
+        nameEl.textContent = sanitizeOutfitName(o.name) || 'Outfit';
+
+        const metaEl = document.createElement('div');
+        metaEl.className = 'rbx-av-item-meta';
+        const wc = Array.isArray(o.wearing) ? o.wearing.length : 0;
+        metaEl.textContent = `${o.rigType || 'R15'} · ${wc} item${wc === 1 ? '' : 's'}`;
+
+        const actions = document.createElement('div');
+        actions.className = 'rbx-av-outfit-actions';
+
+        const wearBtn = document.createElement('button');
+        wearBtn.type = 'button';
+        wearBtn.className = 'rbx-btn rbx-btn-primary rbx-btn-sm';
+        wearBtn.textContent = 'Wear';
+        wearBtn.addEventListener('click', async () => {
+          const id = sanitizeAssetId(o.id);
+          if (!id) return;
+          wearBtn.disabled = true;
+          try {
+            const nextState = await AvatarApi.wearOutfit(id);
+            config = sanitizeAvatarConfig(nextState, rules);
+            lastSavedConfig = cloneConfig(config);
+            pendingDeleteOutfitId = null;
+            markDirty(false);
+            clearCachedHeadshots();
+            syncStageHud();
+            renderWearingStrip();
+            void (async () => {
+              try {
+                const fresh = await renderAvatarHeadshotDataUrl(avatarStateTo3DOptions(nextState), 180);
+                if (fresh && fresh.startsWith('data:image/png;base64,') && fresh.length <= 128 * 1024) {
+                  const navAv = document.getElementById('rbx-nav-avatar');
+                  const img = navAv?.querySelector('img');
+                  if (img) img.src = fresh;
+                  await fetch('/roblox/avatar/headshot', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ thumbnailDataUrl: fresh }),
+                  });
+                }
+              } catch {
+                // ignore background headshot refresh failures
+              }
+            })();
+            toast(`Equipped "${sanitizeOutfitName(o.name)}"`, 'success');
+          } catch (err) {
+            toast(err instanceof Error ? err.message : 'Failed to wear outfit', 'error');
+          } finally {
+            wearBtn.disabled = false;
+          }
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'rbx-btn rbx-btn-danger rbx-btn-sm';
+        const confirming = pendingDeleteOutfitId === o.id;
+        delBtn.setAttribute(
+          'aria-label',
+          confirming ? `Confirm delete ${sanitizeOutfitName(o.name)}` : `Delete ${sanitizeOutfitName(o.name)}`,
+        );
+        delBtn.textContent = confirming ? 'Del?' : '×';
+        delBtn.addEventListener('click', async () => {
+          const id = sanitizeAssetId(o.id);
+          if (!id) return;
+          if (pendingDeleteOutfitId !== o.id) {
+            pendingDeleteOutfitId = o.id;
+            if (pendingDeleteTimer !== null) window.clearTimeout(pendingDeleteTimer);
+            pendingDeleteTimer = window.setTimeout(() => {
+              pendingDeleteTimer = null;
+              if (pendingDeleteOutfitId === o.id) {
+                pendingDeleteOutfitId = null;
+                if (activeTab === 'outfits') renderActivePanel();
+              }
+            }, 4000);
+            renderActivePanel();
+            return;
+          }
+          if (pendingDeleteTimer !== null) {
+            window.clearTimeout(pendingDeleteTimer);
+            pendingDeleteTimer = null;
+          }
+          delBtn.disabled = true;
+          try {
+            await AvatarApi.deleteOutfit(id);
+            pendingDeleteOutfitId = null;
+            outfits = outfits.filter((x) => x.id !== o.id);
+            renderActivePanel();
+            toast('Outfit deleted', 'info');
+          } catch (err) {
+            toast(err instanceof Error ? err.message : 'Delete failed', 'error');
+          } finally {
+            delBtn.disabled = false;
+          }
+        });
+
+        actions.appendChild(wearBtn);
+        actions.appendChild(delBtn);
+        card.appendChild(thumb);
+        card.appendChild(nameEl);
+        card.appendChild(metaEl);
+        card.appendChild(actions);
+        grid.appendChild(card);
+      }
+
+      panel.appendChild(grid);
+      host.appendChild(panel);
+    }
+
+    function filterItemsForCurrentTab(): Array<AvatarAssetRef & { owned: boolean; thumbUrl?: string | null }> {
+      const q = itemSearchQuery.trim().toLowerCase();
+      const applySearch = (list: Array<AvatarAssetRef & { owned: boolean; thumbUrl?: string | null }>) =>
+        list.filter((it) => {
+          if (ownedOnlyFilter && !it.owned) return false;
+          if (!q) return true;
+          return `${it.name || ''} ${it.itemKey || ''} ${it.category || ''} ${it.subcategory || ''}`.toLowerCase().includes(q);
+        });
+
+      if (activeTab === 'recent') {
+        const needle = activeSubTab.toLowerCase();
+        if (needle === 'all') return applySearch(catalogItems);
+        const filtered = catalogItems.filter((it) => {
+          const hay = `${it.category || ''} ${it.subcategory || ''} ${it.name || ''} ${it.itemKey || ''}`.toLowerCase();
+          if (needle === 'accessories') return hay.includes('accessor') || hay.includes('hat') || hay.includes('gear') || hay.includes('wing') || hay.includes('crown') || hay.includes('fedora') || hay.includes('helm') || hay.includes('headphones');
+          if (needle === 'clothing') return hay.includes('cloth') || hay.includes('shirt') || hay.includes('pant') || hay.includes('jean') || hay.includes('jacket') || hay.includes('bundle');
+          if (needle === 'body') return hay.includes('body') || hay.includes('hair') || hay.includes('head') || hay.includes('face');
+          return true;
+        });
+        return applySearch(filtered.length > 0 ? filtered : catalogItems);
+      }
+      const needle = activeSubTab.toLowerCase();
+      const filtered = catalogItems.filter((it) => {
+        const hay = `${it.category || ''} ${it.subcategory || ''} ${it.name || ''} ${it.itemKey || ''}`.toLowerCase();
+        if (needle === 'shirts') return hay.includes('shirt') && !hay.includes('t-shirt') && !hay.includes('tshirt');
+        if (needle === 'tshirts') return hay.includes('t-shirt') || hay.includes('tshirt') || hay.includes('tee');
+        if (needle === 'pants') return hay.includes('pant') || hay.includes('jean') || hay.includes('short');
+        if (needle === 'sweaters') return hay.includes('sweater') || hay.includes('hoodie');
+        if (needle === 'jackets') return hay.includes('jacket') || hay.includes('coat') || hay.includes('hoodie');
+        if (needle === 'head') return hay.includes('hat') || hay.includes('cap') || hay.includes('crown') || hay.includes('helm') || hay.includes('head') || hay.includes('fedora');
+        if (needle === 'face') return hay.includes('face') || hay.includes('shade') || hay.includes('glass') || hay.includes('mask') || hay.includes('visor');
+        if (needle === 'gear') return hay.includes('gear') || hay.includes('coil') || hay.includes('sword') || hay.includes('cola') || hay.includes('katana') || hay.includes('rocket') || hay.includes('blaster');
+        return hay.includes(needle) || (it.category || '').toLowerCase() === activeTab;
+      });
+      return applySearch(filtered.length > 0 ? filtered : catalogItems);
+    }
+
+    function renderPresetsPanel(host: HTMLElement): void {
+      const panel = document.createElement('div');
+      panel.className = 'rbx-av-panel';
+
+      const header = document.createElement('div');
+      header.className = 'rbx-av-panel-header';
+      const title = document.createElement('h2');
+      title.className = 'rbx-av-panel-title';
+      title.textContent = 'Preset';
+      header.appendChild(title);
+      panel.appendChild(header);
+
+      const grid = document.createElement('div');
+      grid.className = 'rbx-av-items-grid';
+
+      for (const [key, preset] of Object.entries(STARTER_PRESETS) as Array<['girl' | 'boy' | 'classic', { label: string; config: Partial<AvatarConfig> }]>) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'rbx-av-item-card rbx-av-preset-tile';
+        card.dataset.avatarPreset = key;
+        card.addEventListener('click', () => {
+          config = sanitizeAvatarConfig(
+            {
+              ...config,
+              rigType: preset.config.rigType ?? config.rigType,
+              bodyColors: preset.config.bodyColors ?? config.bodyColors,
+              scales: preset.config.scales ?? config.scales,
+              wearing: preset.config.wearing ?? [],
+            },
+            rules,
+          );
+          markDirty(true);
+          syncStageHud();
+          renderWearingStrip();
+          renderActivePanel();
+        });
+
+        const thumb = document.createElement('div');
+        thumb.className = 'rbx-av-item-thumb';
+        const img = document.createElement('img');
+        img.src = `/thumbs/preset-${key}.png`;
+        img.alt = preset.label;
+        thumb.appendChild(img);
+
+        const itemTitle = document.createElement('div');
+        itemTitle.className = 'rbx-av-item-title';
+        itemTitle.textContent = preset.label;
+
+        card.appendChild(thumb);
+        card.appendChild(itemTitle);
+        grid.appendChild(card);
+      }
+
+      panel.appendChild(grid);
+      host.appendChild(panel);
+    }
+
+    function renderItemsPanel(host: HTMLElement): void {
+      const panel = document.createElement('div');
+      panel.className = 'rbx-av-panel';
+
+      const header = document.createElement('div');
+      header.className = 'rbx-av-panel-header';
+      const title = document.createElement('h2');
+      title.className = 'rbx-av-panel-title';
+      const tabLabel = TABS.find((t) => t.id === activeTab)?.label || 'Items';
+      const subLabel = TABS.find((t) => t.id === activeTab)?.subtabs.find((s) => s.id === activeSubTab)?.label;
+      title.textContent = subLabel && subLabel !== 'All' ? `${subLabel}` : tabLabel;
+      header.appendChild(title);
+
+      const tools = document.createElement('div');
+      tools.className = 'rbx-av-panel-tools';
+
+      const searchInput = document.createElement('input');
+      searchInput.type = 'search';
+      searchInput.className = 'rbx-av-item-search';
+      searchInput.placeholder = 'Search items...';
+      searchInput.value = itemSearchQuery;
+      searchInput.setAttribute('aria-label', 'Search avatar items');
+      searchInput.addEventListener('input', () => {
+        itemSearchQuery = searchInput.value;
+        renderItemsGrid();
+      });
+
+      const ownedTotal = catalogItems.filter((it) => it.owned).length;
+      const ownedBtn = document.createElement('button');
+      ownedBtn.type = 'button';
+      ownedBtn.className = 'rbx-btn rbx-btn-sm rbx-av-filter-btn';
+      ownedBtn.setAttribute('aria-pressed', String(ownedOnlyFilter));
+      const updateOwnedLabel = (): void => {
+        ownedBtn.textContent = ownedOnlyFilter ? `Owned (${ownedTotal})` : `All (${catalogItems.length})`;
+      };
+      updateOwnedLabel();
+      ownedBtn.addEventListener('click', () => {
+        ownedOnlyFilter = !ownedOnlyFilter;
+        ownedBtn.setAttribute('aria-pressed', String(ownedOnlyFilter));
+        updateOwnedLabel();
+        renderItemsGrid();
+      });
+
+      tools.appendChild(searchInput);
+      tools.appendChild(ownedBtn);
+      header.appendChild(tools);
+      panel.appendChild(header);
+
+      const gridHost = document.createElement('div');
+      panel.appendChild(gridHost);
+
+      const renderItemsGrid = (): void => {
+        clearEl(gridHost);
+        const items = filterItemsForCurrentTab();
+        if (!items.length) {
+          const empty = document.createElement('p');
+          empty.className = 'rbx-av-empty-inline';
+          empty.textContent = ownedOnlyFilter
+            ? 'No owned items match this filter.'
+            : 'No items match your search.';
+          gridHost.appendChild(empty);
+          return;
+        }
+        const grid = document.createElement('div');
+        grid.className = 'rbx-av-items-grid';
+
+        for (const item of items) {
+          const isEquipped = config.wearing.some((w) => w.itemKey === item.itemKey);
+          const card = document.createElement('div');
+          card.className = 'rbx-av-item-card';
+          card.dataset.equipped = String(isEquipped);
+          card.setAttribute('role', 'button');
+          card.tabIndex = 0;
+          card.setAttribute('aria-pressed', String(isEquipped));
+          card.addEventListener('click', () => toggleItemEquip(item));
+          card.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              toggleItemEquip(item);
+            }
+          });
+
+          const thumb = document.createElement('div');
+          thumb.className = 'rbx-av-item-thumb';
+          populateItemThumb(thumb, item);
+
+          if (!item.owned) {
+            const tag = document.createElement('span');
+            tag.className = 'rbx-av-item-tag';
+            tag.textContent = 'Try-On';
+            thumb.appendChild(tag);
+          }
+
+          if (isEquipped) {
+            const badge = document.createElement('span');
+            badge.className = 'rbx-av-item-badge';
+            badge.setAttribute('aria-label', 'Equipped');
+            badge.textContent = '✓';
+            thumb.appendChild(badge);
+          }
+
+          const knownMeta = KNOWN_ASSET_META[item.itemKey];
+          const initialName =
+            item.name && item.name !== item.itemKey
+              ? item.name
+              : knownMeta?.name || assetDetailsCache.get(item.itemKey)?.name || item.itemKey;
+
+          const itemTitle = document.createElement('div');
+          itemTitle.className = 'rbx-av-item-title';
+          itemTitle.textContent = initialName;
+          itemTitle.title = initialName;
+
+          const numId = extractNumericAssetId(item);
+          if (numId && (!item.name || item.name === item.itemKey) && !knownMeta && !assetDetailsCache.has(numId)) {
+            void fetchAssetDetails(numId).then((info) => {
+              if (!info || !card.isConnected) return;
+              item.name = info.name;
+              itemTitle.textContent = info.name;
+              itemTitle.title = info.name;
+            });
+          }
+
+          card.appendChild(thumb);
+          card.appendChild(itemTitle);
+          grid.appendChild(card);
+        }
+
+        gridHost.appendChild(grid);
+      };
+
+      renderItemsGrid();
+      host.appendChild(panel);
+    }
+
+    function renderActivePanel(): void {
+      if (!panelHostEl) return;
+      clearEl(panelHostEl);
+      if (activeTab === 'body' && activeSubTab === 'skintone') {
+        renderSkinTonePanel(panelHostEl);
+      } else if (activeTab === 'body' && activeSubTab === 'scale') {
+        renderScalePanel(panelHostEl);
+      } else if (activeTab === 'animations') {
+        renderAnimationsPanel(panelHostEl);
+      } else if (activeTab === 'outfits' && activeSubTab === 'presets') {
+        renderPresetsPanel(panelHostEl);
+      } else if (activeTab === 'outfits') {
+        renderOutfitsPanel(panelHostEl);
+      } else {
+        renderItemsPanel(panelHostEl);
+      }
+    }
+
+    /* ---- API Loading (graceful guest preview fallback) ---- */
+    async function loadRules(): Promise<void> {
+      try {
+        const raw = await AvatarApi.rules();
+        rules = sanitizeAvatarRules(raw);
+        return;
+      } catch {
+        // Fallback to Roblox v1 route if proxied
+      }
+      try {
+        const raw = await apiFetch<Record<string, unknown>>('/v1/avatar/avatar-rules');
+        rules = sanitizeAvatarRules(raw);
+      } catch {
+        rules = AVATAR_RULES_DEFAULT;
+      }
+    }
+
+    async function loadAvatarState(): Promise<void> {
+      const winSession = (window as unknown as { __RBX_SESSION__?: unknown }).__RBX_SESSION__;
+      if (winSession === null) {
+        isAuthed = false;
+        return;
+      }
+      try {
+        const av = await AvatarApi.getMe();
+        config = sanitizeAvatarConfig(av, rules);
+        lastSavedConfig = cloneConfig(config);
+        isAuthed = true;
+        markDirty(false);
+        syncStageHud();
+        renderWearingStrip();
+        return;
+      } catch {
+        isAuthed = false;
+      }
+    }
+
+    async function loadOutfits(): Promise<void> {
+      if (!isAuthed) {
+        outfits = [];
+        return;
+      }
+      try {
+        const res = await AvatarApi.listOutfits();
+        outfits = Array.isArray(res.data) ? res.data : [];
+      } catch {
+        outfits = [];
+      }
+    }
+
+    async function loadItems(): Promise<void> {
+      const merged: Array<AvatarAssetRef & { owned: boolean; thumbUrl?: string | null }> = [];
+      const seen = new Set<string>();
+
+      if (isAuthed) {
+        try {
+          const owned = await MarketApi.ownershipMe(100);
+          ownedKeys = new Set(owned.items.map((it) => sanitizeItemKey(it.itemKey)).filter(Boolean));
+          for (const it of owned.items) {
+            const key = sanitizeItemKey(it.itemKey);
+            if (!key || key === '62234425' || seen.has(key)) continue;
+            seen.add(key);
+            const knownMeta = KNOWN_ASSET_META[key];
+            merged.push({
+              id: sanitizeAssetId(it.placeId) ?? (/^\d+$/.test(key) ? Number(key) : undefined),
+              itemKey: key,
+              name: knownMeta?.name || assetDetailsCache.get(key)?.name || key,
+              category: knownMeta?.category || it.itemType || 'item',
+              thumbUrl: null,
+              owned: true,
+            });
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      try {
+        const res = await MarketApi.listListings({ limit: 48 });
+        const listings: MarketListing[] = Array.isArray(res.listings) ? res.listings : [];
+        for (const l of listings) {
+          const key = sanitizeItemKey(l.itemKey);
+          if (!key || seen.has(key)) continue;
+          seen.add(key);
+          merged.push({
+            id: sanitizeAssetId(l.listingId) ?? undefined,
+            itemKey: key,
+            name: (l.title || key).slice(0, 80),
+            category: l.category || '',
+            subcategory: l.subcategory || '',
+            thumbUrl: safeImageUrl(l.thumbnail),
+            owned: ownedKeys.has(key),
+          });
+        }
+      } catch {
+        // ignore
+      }
+
+      if (!merged.length) {
+        for (const d of DEMO_TRYON_ITEMS) {
+          merged.push({ ...d });
+        }
+      }
+
+      catalogItems = merged;
+    }
+
+    /* ---- Wire Controls ---- */
+    rigR6Btn?.addEventListener('click', () => setRig('R6'));
+    rigR15Btn?.addEventListener('click', () => setRig('R15'));
+
+    guestSignInBtn?.addEventListener('click', () => {
+      promptSignIn('Sign in or claim your account to save your avatar.');
+    });
+
+    autoRotateBtn?.addEventListener('click', () => {
+      autoRotate = !autoRotate;
+      autoRotateBtn.setAttribute('aria-pressed', String(autoRotate));
+      renderer?.setAutoRotate(autoRotate);
+    });
+
+    modeToggleBtn?.addEventListener('click', () => {
+      if (!renderer) return;
+      const next = renderer.getMode() === '3d' ? '2d' : '3d';
+      renderer.setMode(next);
+      modeToggleBtn.textContent = next === '3d' ? '2D' : '3D';
+      modeToggleBtn.setAttribute('aria-pressed', String(next === '3d'));
+    });
+
+    zoomResetBtn?.addEventListener('click', () => {
+      renderer?.resetCamera();
+    });
+
+    exportBtn?.addEventListener('click', () => {
+      if (!renderer) return;
+      const dataUrl = renderer.captureFullBodyDataUrl(512, { transparent: false });
+      if (!dataUrl || !dataUrl.startsWith('data:image/png;base64,')) {
+        toast('PNG export unavailable in this browser', 'error');
+        return;
+      }
+      const link = document.createElement('a');
+      link.href = dataUrl;
+      link.download = `avatar-${config.rigType.toLowerCase()}.png`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      toast('Exported full-body PNG', 'success');
+    });
+
+    if (renderer && !renderer.isWebGLSupported()) {
+      if (dragHintEl) dragHintEl.textContent = '2D fallback (WebGL unavailable)';
+      if (autoRotateBtn) autoRotateBtn.disabled = true;
+      if (modeToggleBtn) modeToggleBtn.disabled = true;
+    }
+
+    window.addEventListener('beforeunload', (e) => {
+      if (!dirty || !isAuthed) return;
+      e.preventDefault();
+      e.returnValue = '';
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        if (!dirty || !isAuthed) return;
+        e.preventDefault();
+        void persistAvatar();
+      }
+    });
+
+    redrawBtn?.addEventListener('click', () => {
+      renderer?.update(configTo3DOptions(config));
+      renderer?.resetCamera();
+      toast('Avatar redrawn', 'info');
+    });
+
+    clearWearingBtn?.addEventListener('click', () => {
+      config.wearing = [];
+      markDirty(true);
+      syncStageHud();
+      renderWearingStrip();
+      renderActivePanel();
+    });
+
+    revertBtn?.addEventListener('click', () => {
+      if (!lastSavedConfig) return;
+      config = cloneConfig(lastSavedConfig);
+      markDirty(false);
+      syncStageHud();
+      renderWearingStrip();
+      renderActivePanel();
+      toast('Reverted unsaved changes', 'info');
+    });
+
+    resetBtn?.addEventListener('click', () => {
+      config = sanitizeAvatarConfig(DEFAULT_AVATAR_CONFIG, rules);
+      markDirty(true);
+      syncStageHud();
+      renderWearingStrip();
+      renderActivePanel();
+      toast('Reset avatar to classic defaults', 'info');
+    });
+
+    function clearCachedHeadshots(): void {
+      try {
+        for (const st of [localStorage, sessionStorage]) {
+          const stale: string[] = [];
+          for (let i = 0; i < st.length; i++) {
+            const k = st.key(i);
+            if (k && k.startsWith('rbx-avatar-headshot:')) stale.push(k);
+          }
+          for (const k of stale) st.removeItem(k);
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+
+    async function persistAvatar(opts: { silent?: boolean } = {}): Promise<boolean> {
+      if (!isAuthed) {
+        promptSignIn('Sign in or claim your account to save your avatar.');
+        return false;
+      }
+      if (saveBtn) saveBtn.disabled = true;
+      try {
+        const clean = sanitizeAvatarConfig(config, rules);
+        const ownedWearing = clean.wearing
+          .filter((w) => ownedKeys.has(w.itemKey))
+          .map((w) => w.itemKey);
+        const skippedCount = clean.wearing.length - ownedWearing.length;
+
+        const thumbnailDataUrl = renderer?.captureHeadshotDataUrl(180) || null;
+        const payload: Record<string, unknown> = {
+          rigType: clean.rigType,
+          bodyColors: buildBackendBodyColorsPayload(clean.bodyColors),
+          scales: {
+            height: clean.scales.height,
+            width: clean.scales.width,
+            head: clean.scales.head,
+            depth: clean.scales.depth,
+            proportion: clean.scales.proportion,
+            bodyType: clean.scales.bodyType,
+          },
+          wearing: ownedWearing,
+        };
+        if (thumbnailDataUrl) {
+          payload.thumbnailDataUrl = thumbnailDataUrl;
+        }
+
+        const saved = await apiFetch<AvatarState>('/roblox/avatar/me', {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        });
+        config = sanitizeAvatarConfig(saved, rules);
+        lastSavedConfig = cloneConfig(config);
+        let freshThumb: string | null = thumbnailDataUrl;
+        try {
+          const fresh = await renderAvatarHeadshotDataUrl(avatarStateTo3DOptions(saved), 180);
+          if (fresh && fresh.startsWith('data:image/png;base64,')) {
+            freshThumb = fresh;
+          }
+        } catch {
+          // keep renderer snapshot
+        }
+        clearCachedHeadshots();
+        if (freshThumb) {
+          const navAv = document.getElementById('rbx-nav-avatar');
+          if (navAv) {
+            const img = navAv.querySelector('img');
+            if (img) img.src = freshThumb;
+          }
+          if (freshThumb.startsWith('data:image/png;base64,') && freshThumb.length <= 128 * 1024) {
+            void fetch('/roblox/avatar/headshot', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ thumbnailDataUrl: freshThumb }),
+            }).catch(() => {
+              // ignore network errors during post-save headshot upload
+            });
+          }
+        }
+        markDirty(false);
+        syncStageHud();
+        renderWearingStrip();
+        renderActivePanel();
+        if (!opts.silent) {
+          if (skippedCount > 0) {
+            toast(`Saved! (${skippedCount} unowned try-on item(s) skipped)`, 'info');
+          } else {
+            toast('Avatar saved!', 'success');
+          }
+        }
+        return true;
+      } catch (err) {
+        toast(formatApiError(err, 'Save failed'), 'error');
+        return false;
+      } finally {
+        if (saveBtn) saveBtn.disabled = false;
+      }
+    }
+
+    saveBtn?.addEventListener('click', () => {
+      void persistAvatar();
+    });
+
+    /* ---- Initial Boot ---- */
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const t = params.get('tab') as TabId | null;
+      const st = params.get('subtab');
+      const def = t ? TABS.find((x) => x.id === t) : undefined;
+      if (def) {
+        activeTab = def.id;
+        activeSubTab = st && def.subtabs.some((s) => s.id === st) ? st : def.subtabs[0].id;
+      }
+    } catch {
+      // ignore URL parse errors
+    }
+    renderPoseBar();
+    renderTabs();
+    renderSubTabs();
+    syncStageHud();
+    renderWearingStrip();
+    renderActivePanel();
+
+    void (async () => {
+      await loadRules();
+      await loadAvatarState();
+      await Promise.all([loadOutfits(), loadItems()]);
+      const idsToPrefetch: string[] = [];
+      for (const w of config.wearing) {
+        const aid = extractNumericAssetId(w);
+        if (aid) idsToPrefetch.push(aid);
+      }
+      for (const it of catalogItems) {
+        const aid = extractNumericAssetId(it);
+        if (aid) idsToPrefetch.push(aid);
+      }
+      for (const preset of Object.values(STARTER_PRESETS)) {
+        for (const w of preset.config.wearing || []) {
+          const aid = extractNumericAssetId(w);
+          if (aid) idsToPrefetch.push(aid);
+        }
+      }
+      await prefetchAssetThumbs(idsToPrefetch);
+      syncStageHud();
+      renderWearingStrip();
+      renderActivePanel();
+    })();
+  </script>
+
+  <style is:global>
+    .rbx-av-page .rbx-av-stage-loading {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 34%, #f8f9fb 0%, #e8ecf2 58%, #d6dce6 100%);
+      transition: opacity 0.2s ease;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    :root[data-theme='dark'] .rbx-av-page .rbx-av-stage-loading {
+      background: radial-gradient(circle at 50% 34%, #363a42 0%, #262930 58%, #1b1d22 100%);
+    }
+
+    .rbx-av-page .rbx-av-stage-loading[data-ready='true'] {
+      opacity: 0;
+    }
+
+    .rbx-av-page .rbx-av-stage-loading[hidden] {
+      display: none;
+    }
+
+    .rbx-av-page .rbx-av-stage-placeholder {
+      width: 200px;
+      height: 200px;
+      object-fit: contain;
+      filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.14));
+      border-radius: 12px;
+    }
+
+    .rbx-av-page .rbx-av-stage-spinner {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 3px solid rgba(100, 116, 139, 0.25);
+      border-top-color: rgba(37, 99, 235, 0.85);
+      animation: rbx-av-spin 0.8s linear infinite;
+    }
+
+    .rbx-av-page .rbx-av-stage-loading[data-has-placeholder='true'] .rbx-av-stage-spinner {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      width: 20px;
+      height: 20px;
+      border-width: 2.5px;
+    }
+
+    @keyframes rbx-av-spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .rbx-av-page .rbx-av-status-dirty {
+      background: rgba(217, 119, 6, 0.9);
+      color: #ffffff;
+    }
+
+    .rbx-av-page .rbx-av-pose-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .rbx-av-page .rbx-av-pose-btn {
+      flex: 1 0 auto;
+      height: 26px;
+      padding: 0 8px;
+      border-radius: 6px;
+      border: 1px solid var(--color-stroke-default);
+      background: var(--color-surface-0);
+      color: var(--color-content-default);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .rbx-av-page .rbx-av-pose-btn:hover {
+      background: var(--color-state-hover);
+    }
+
+    .rbx-av-page .rbx-av-pose-btn[aria-pressed='true'] {
+      background: var(--color-content-emphasis);
+      border-color: var(--color-content-emphasis);
+      color: var(--color-surface-0);
+    }
+
+    :root[data-theme='dark'] .rbx-av-page .rbx-av-pose-btn {
+      background: var(--color-surface-100);
+      border-color: var(--color-stroke-default);
+      color: var(--color-content-default);
+    }
+
+    :root[data-theme='dark'] .rbx-av-page .rbx-av-pose-btn[aria-pressed='true'] {
+      background: var(--color-content-emphasis);
+      color: var(--color-surface-0);
+    }
+
+    .rbx-av-page .rbx-av-custom-color-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--color-stroke-default);
+    }
+
+    .rbx-av-page .rbx-av-color-picker {
+      width: 36px;
+      height: 30px;
+      padding: 2px;
+      border: 1px solid var(--color-stroke-default);
+      border-radius: 6px;
+      background: var(--color-surface-0);
+      cursor: pointer;
+    }
+
+    .rbx-av-page .rbx-av-item-tag {
+      position: absolute;
+      left: 6px;
+      bottom: 6px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(25, 27, 29, 0.72);
+      color: #ffffff;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+
+    .rbx-av-page .rbx-av-ctrl-btn[aria-pressed='true'] {
+      background: var(--color-content-emphasis);
+      color: var(--color-surface-0);
+      border-color: var(--color-content-emphasis);
+    }
+
+    .rbx-av-page .rbx-av-ctrl-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .rbx-av-page .rbx-av-filter-btn[aria-pressed='true'] {
+      background: var(--color-content-emphasis);
+      color: var(--color-surface-0);
+      border-color: var(--color-content-emphasis);
+    }
+
+    .rbx-av-page .rbx-av-save-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .rbx-av-page .rbx-av-save-row .rbx-av-save-btn {
+      flex: 1 1 auto;
+    }
+
+    .rbx-av-page :is(button, a, input, [role='button']):focus-visible {
+      outline: 2px solid var(--color-system-emphasis, #335fff);
+      outline-offset: 2px;
+    }
+  </style>
+</Shell>

@@ -1,0 +1,1835 @@
+---
+import Modal from './Modal.astro';
+import OfficialWordmark from './OfficialWordmark.astro';
+
+const months = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+const days = Array.from({ length: 31 }, (_, i) => i + 1);
+const currentYear = new Date().getFullYear();
+const years = Array.from({ length: 100 }, (_, i) => currentYear - i);
+---
+<Modal id="rbx-auth-modal" title="Login to Roblox" hideHeader={true} maxWidth="400px">
+  <div class="rbx-auth-modal-head">
+    <div class="rbx-auth-modal-brand">
+      <OfficialWordmark variant="auto" width={148} height={28} />
+    </div>
+    <h2 id="rbx-auth-modal-title" class="rbx-auth-modal-title">Login to Roblox</h2>
+  </div>
+
+  <div id="rbx-modal-auth-error" class="rbx-alert rbx-alert-error rbx-auth-modal-alert" role="alert" aria-live="polite" hidden></div>
+  <div id="rbx-modal-rate-limit" class="rbx-alert rbx-alert-warn rbx-auth-modal-alert rbx-modal-rate-limit" role="status" aria-live="polite" hidden></div>
+
+  <form id="rbx-modal-signin-form" class="rbx-auth-modal-form" novalidate>
+    <div class="rbx-auth-modal-field">
+      <label class="rbx-sr-only" for="rbx-modal-si-account">Username/Email/Phone</label>
+      <input
+        id="rbx-modal-si-account"
+        name="account"
+        class="rbx-input rbx-auth-modal-input"
+        placeholder="Username/Email/Phone"
+        required
+        autocomplete="username webauthn"
+      />
+    </div>
+    <div class="rbx-auth-modal-field">
+      <label class="rbx-sr-only" for="rbx-modal-si-cred">Password</label>
+      <div class="rbx-modal-pw-wrap">
+        <input
+          id="rbx-modal-si-cred"
+          name="credential"
+          type="password"
+          class="rbx-input rbx-auth-modal-input rbx-modal-pw-input"
+          placeholder="Password"
+          required
+          autocomplete="current-password"
+        />
+        <button
+          id="rbx-modal-si-pw-toggle"
+          type="button"
+          class="rbx-modal-pw-toggle"
+          aria-label="Show password"
+          aria-pressed="false"
+          aria-controls="rbx-modal-si-cred"
+        >
+          Show
+        </button>
+      </div>
+    </div>
+    <button id="rbx-modal-si-submit" type="submit" class="rbx-btn rbx-auth-modal-submit">
+      Log In
+    </button>
+    <div class="rbx-modal-auth-links">
+      <a href="/support" class="rbx-modal-auth-link">Forgot Password or Username?</a>
+    </div>
+    <div class="rbx-modal-auth-divider" aria-hidden="true"></div>
+    <div class="rbx-modal-alt-actions">
+      <button id="rbx-modal-otp-open" type="button" class="rbx-btn rbx-modal-alt-btn">
+        Email Me a One-Time Code
+      </button>
+      <button id="rbx-modal-quick-open" type="button" class="rbx-btn rbx-modal-alt-btn">
+        Quick Sign-in
+      </button>
+    </div>
+    <div class="rbx-modal-auth-divider" aria-hidden="true"></div>
+    <div class="rbx-modal-sso-group" aria-label="Continue with Fracital">
+      <button type="button" class="rbx-btn rbx-modal-sso-primary" data-fracital-provider="fracital">
+        Continue with Fracital
+      </button>
+      <div class="rbx-modal-sso-row">
+        <button type="button" class="rbx-btn rbx-modal-sso-btn" data-fracital-provider="google">Google</button>
+        <button type="button" class="rbx-btn rbx-modal-sso-btn" data-fracital-provider="discord">Discord</button>
+        <button type="button" class="rbx-btn rbx-modal-sso-btn" data-fracital-provider="github">GitHub</button>
+      </div>
+    </div>
+    <div class="rbx-modal-auth-switch">
+      Don't have an account?{' '}
+      <button type="button" class="rbx-modal-switch-btn" data-open-auth="signup">Sign Up</button>
+      <span class="rbx-modal-switch-sep" aria-hidden="true">&middot;</span>
+      <a id="rbx-modal-signup-page-link" href="/signup" class="rbx-modal-switch-link">Full Sign Up</a>
+    </div>
+  </form>
+
+  <form id="rbx-modal-signup-form" class="rbx-auth-modal-form" hidden novalidate>
+    <div class="rbx-field">
+      <span class="rbx-label">Birthday</span>
+      <div class="rbx-bday-row">
+        <select name="birthMonth" class="rbx-select rbx-auth-modal-select" aria-label="Birthday Month">
+          <option value="">Month</option>
+          {months.map((m, idx) => <option value={String(idx + 1)}>{m}</option>)}
+        </select>
+        <select name="birthDay" class="rbx-select rbx-auth-modal-select" aria-label="Birthday Day">
+          <option value="">Day</option>
+          {days.map((d) => <option value={String(d)}>{String(d).padStart(2, '0')}</option>)}
+        </select>
+        <select name="birthYear" class="rbx-select rbx-auth-modal-select" aria-label="Birthday Year">
+          <option value="">Year</option>
+          {years.map((y) => <option value={String(y)}>{y}</option>)}
+        </select>
+      </div>
+    </div>
+    <div class="rbx-field">
+      <label class="rbx-label" for="rbx-modal-su-account">Username</label>
+      <input
+        id="rbx-modal-su-account"
+        name="account"
+        class="rbx-input rbx-auth-modal-input"
+        placeholder="Don't use your real name"
+        required
+        autocomplete="username"
+      />
+    </div>
+    <div class="rbx-field">
+      <label class="rbx-label" for="rbx-modal-su-cred">Password</label>
+      <div class="rbx-modal-pw-wrap">
+        <input
+          id="rbx-modal-su-cred"
+          name="credential"
+          type="password"
+          minlength="8"
+          class="rbx-input rbx-auth-modal-input rbx-modal-pw-input"
+          placeholder="At least 8 characters"
+          required
+          autocomplete="new-password"
+        />
+        <button
+          id="rbx-modal-su-pw-toggle"
+          type="button"
+          class="rbx-modal-pw-toggle"
+          aria-label="Show password"
+          aria-pressed="false"
+          aria-controls="rbx-modal-su-cred"
+        >
+          Show
+        </button>
+      </div>
+    </div>
+    <div class="rbx-field">
+      <span class="rbx-label">Gender (optional)</span>
+      <div class="rbx-modal-gender-group" role="group" aria-label="Gender">
+        <button id="rbx-modal-female-btn" type="button" class="rbx-modal-gender-btn" data-modal-gender="female" aria-pressed="false" aria-label="Female" title="Female">
+          <span class="rbx-modal-sprite-icon rbx-modal-sprite-female" aria-hidden="true"></span>
+        </button>
+        <button id="rbx-modal-male-btn" type="button" class="rbx-modal-gender-btn" data-modal-gender="male" aria-pressed="false" aria-label="Male" title="Male">
+          <span class="rbx-modal-sprite-icon rbx-modal-sprite-male" aria-hidden="true"></span>
+        </button>
+      </div>
+      <input id="rbx-modal-su-gender" type="hidden" name="gender" value="" />
+    </div>
+    <input type="hidden" name="displayName" value="" />
+    <button id="rbx-modal-su-submit" type="submit" class="rbx-btn rbx-btn-primary rbx-auth-modal-signup-submit">
+      Sign Up
+    </button>
+    <div class="rbx-modal-auth-switch">
+      Already have an account?{' '}
+      <button type="button" class="rbx-modal-switch-btn" data-open-auth="signin">Log In</button>
+      <span class="rbx-modal-switch-sep" aria-hidden="true">&middot;</span>
+      <a id="rbx-modal-login-page-link" href="/login" class="rbx-modal-switch-link">Full Log In</a>
+    </div>
+  </form>
+
+  <section id="rbx-modal-otp-panel" class="rbx-modal-quick" hidden aria-live="polite">
+    <form id="rbx-modal-otp-send-form" class="rbx-auth-modal-form" novalidate>
+      <p class="rbx-modal-quick-desc">Enter your username or email to receive a 6-digit one-time code.</p>
+      <div class="rbx-auth-modal-field">
+        <label class="rbx-sr-only" for="rbx-modal-otp-identifier">Username or Email</label>
+        <input
+          id="rbx-modal-otp-identifier"
+          name="contactValue"
+          class="rbx-input rbx-auth-modal-input"
+          placeholder="Username or Email"
+          required
+          autocomplete="username"
+        />
+      </div>
+      <button id="rbx-modal-otp-send-btn" type="submit" class="rbx-btn rbx-auth-modal-submit rbx-modal-gap-btn">
+        Send Code
+      </button>
+    </form>
+    <form id="rbx-modal-otp-verify-form" class="rbx-auth-modal-form" hidden novalidate>
+      <p class="rbx-modal-quick-desc">Enter the 6-digit code to finish logging in.</p>
+      <div id="rbx-modal-otp-notice" class="rbx-alert rbx-alert-info rbx-modal-gap-btn" hidden></div>
+      <div class="rbx-auth-modal-field">
+        <label class="rbx-sr-only" for="rbx-modal-otp-code">6-digit Code</label>
+        <input
+          id="rbx-modal-otp-code"
+          name="passCode"
+          inputmode="numeric"
+          maxlength="6"
+          pattern="[0-9]{6}"
+          class="rbx-input rbx-auth-modal-input rbx-modal-otp-code-input"
+          placeholder="000000"
+          required
+          autocomplete="one-time-code"
+        />
+      </div>
+      <button id="rbx-modal-otp-verify-btn" type="submit" class="rbx-btn rbx-btn-primary rbx-auth-modal-signup-submit rbx-modal-gap-btn">
+        Verify &amp; Log In
+      </button>
+      <button id="rbx-modal-otp-resend-btn" type="button" class="rbx-btn rbx-modal-alt-btn rbx-modal-gap-btn">
+        Resend Code
+      </button>
+      <div id="rbx-modal-otp-ttl" class="rbx-modal-quick-meta" hidden></div>
+    </form>
+    <button id="rbx-modal-otp-back" type="button" class="rbx-btn rbx-modal-alt-btn">
+      Back to Password Login
+    </button>
+  </section>
+
+  <section id="rbx-modal-quick-panel" class="rbx-modal-quick" hidden aria-live="polite">
+    <p class="rbx-modal-quick-desc">
+      Enter this code on your signed-in device under
+      <a id="rbx-modal-quick-settings-link" href="/my/account" class="rbx-modal-auth-link">Account Settings</a>:
+    </p>
+    <div id="rbx-modal-quick-code" class="rbx-modal-quick-code" tabindex="0" aria-label="Quick Sign-in code">--- ---</div>
+    <div class="rbx-modal-quick-meta">
+      <span id="rbx-modal-quick-countdown">Expires in 5:00</span>
+      <span id="rbx-modal-quick-status">Waiting for approval...</span>
+    </div>
+    <a id="rbx-modal-quick-approve-link" href="/my/account" class="rbx-btn rbx-btn-primary rbx-modal-quick-approve" hidden>
+      Approve on this device
+    </a>
+    <div class="rbx-modal-quick-actions">
+      <button id="rbx-modal-quick-copy" type="button" class="rbx-btn rbx-modal-alt-btn">Copy Code</button>
+      <button id="rbx-modal-quick-new" type="button" class="rbx-btn rbx-modal-alt-btn">New Code</button>
+      <button id="rbx-modal-quick-cancel" type="button" class="rbx-btn rbx-auth-modal-submit rbx-modal-no-margin">Back</button>
+    </div>
+    <div class="rbx-modal-quick-footer">
+      <a id="rbx-modal-quick-page-link" href="/login" class="rbx-modal-auth-link">Open full sign-in page</a>
+    </div>
+  </section>
+</Modal>
+
+<script>
+  import { startFracitalSignIn, type FracitalProvider } from '../lib/fracital_auth';
+
+  const modalBackdrop = document.getElementById('rbx-auth-modal') as HTMLElement | null;
+  const openBtn = document.getElementById('rbx-modal-quick-open');
+  const otpOpenBtn = document.getElementById('rbx-modal-otp-open');
+  const otpPanel = document.getElementById('rbx-modal-otp-panel') as HTMLElement | null;
+  const otpSendForm = document.getElementById('rbx-modal-otp-send-form') as HTMLFormElement | null;
+  const otpIdentifier = document.getElementById('rbx-modal-otp-identifier') as HTMLInputElement | null;
+  const otpSendBtn = document.getElementById('rbx-modal-otp-send-btn') as HTMLButtonElement | null;
+  const otpVerifyForm = document.getElementById('rbx-modal-otp-verify-form') as HTMLFormElement | null;
+  const otpNotice = document.getElementById('rbx-modal-otp-notice') as HTMLElement | null;
+  const otpCode = document.getElementById('rbx-modal-otp-code') as HTMLInputElement | null;
+  const otpVerifyBtn = document.getElementById('rbx-modal-otp-verify-btn') as HTMLButtonElement | null;
+  const otpResendBtn = document.getElementById('rbx-modal-otp-resend-btn') as HTMLButtonElement | null;
+  const otpTtlEl = document.getElementById('rbx-modal-otp-ttl') as HTMLElement | null;
+  const otpBackBtn = document.getElementById('rbx-modal-otp-back') as HTMLButtonElement | null;
+
+  const siAccount = document.getElementById('rbx-modal-si-account') as HTMLInputElement | null;
+  const siCred = document.getElementById('rbx-modal-si-cred') as HTMLInputElement | null;
+  const siPwToggle = document.getElementById('rbx-modal-si-pw-toggle') as HTMLButtonElement | null;
+  const siSubmit = document.getElementById('rbx-modal-si-submit') as HTMLButtonElement | null;
+  const signinForm = document.getElementById('rbx-modal-signin-form') as HTMLFormElement | null;
+
+  const suAccount = document.getElementById('rbx-modal-su-account') as HTMLInputElement | null;
+  const suCred = document.getElementById('rbx-modal-su-cred') as HTMLInputElement | null;
+  const suPwToggle = document.getElementById('rbx-modal-su-pw-toggle') as HTMLButtonElement | null;
+  const suSubmit = document.getElementById('rbx-modal-su-submit') as HTMLButtonElement | null;
+  const signupForm = document.getElementById('rbx-modal-signup-form') as HTMLFormElement | null;
+
+  const modalTitle = document.getElementById('rbx-auth-modal-title');
+  const quickPanel = document.getElementById('rbx-modal-quick-panel') as HTMLElement | null;
+  const codeEl = document.getElementById('rbx-modal-quick-code') as HTMLElement | null;
+  const countdownEl = document.getElementById('rbx-modal-quick-countdown');
+  const statusEl = document.getElementById('rbx-modal-quick-status');
+  const approveLink = document.getElementById('rbx-modal-quick-approve-link') as HTMLAnchorElement | null;
+  const settingsLink = document.getElementById('rbx-modal-quick-settings-link') as HTMLAnchorElement | null;
+  const quickPageLink = document.getElementById('rbx-modal-quick-page-link') as HTMLAnchorElement | null;
+  const signupPageLink = document.getElementById('rbx-modal-signup-page-link') as HTMLAnchorElement | null;
+  const loginPageLink = document.getElementById('rbx-modal-login-page-link') as HTMLAnchorElement | null;
+  const copyBtn = document.getElementById('rbx-modal-quick-copy') as HTMLButtonElement | null;
+  const newBtn = document.getElementById('rbx-modal-quick-new') as HTMLButtonElement | null;
+  const cancelBtn = document.getElementById('rbx-modal-quick-cancel') as HTMLButtonElement | null;
+
+  const errEl = document.getElementById('rbx-modal-auth-error') as HTMLElement | null;
+  const rateLimitEl = document.getElementById('rbx-modal-rate-limit') as HTMLElement | null;
+  const modalClose = document.getElementById('rbx-auth-modal-close') as HTMLButtonElement | null;
+  const genderInput = document.getElementById('rbx-modal-su-gender') as HTMLInputElement | null;
+  const genderBtns = document.querySelectorAll<HTMLButtonElement>('[data-modal-gender]');
+
+  let state: { code: string; privateKey: string; expiresAtMs: number } | null = null;
+  let pollTimer: number | null = null;
+  let tickTimer: number | null = null;
+  let quickPollInFlight = false;
+  let quickPollPausedUntilMs = 0;
+
+  let otpSessionToken = '';
+  let otpResendUntilMs = 0;
+  let otpResendTimer: number | null = null;
+  let otpExpiresAtMs = 0;
+  let otpTtlTimer: number | null = null;
+
+  let rateLimitUntilMs = 0;
+  let rateLimitTimer: number | null = null;
+  let lastFocusedEl: HTMLElement | null = null;
+  let copyResetTimer: number | null = null;
+  let modalWasHidden = modalBackdrop ? modalBackdrop.hidden : true;
+
+  function getSafeNext(): string {
+    const params = new URLSearchParams(window.location.search);
+    const raw = (params.get('next') || params.get('ReturnUrl') || '').trim();
+    if (!raw) return '';
+    if (!raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return '';
+    if (/[\x00-\x1f\x7f]/.test(raw)) return '';
+    const pathOnly = raw.split('?')[0].split('#')[0].replace(/\/+$/, '') || '/';
+    if (pathOnly === '/login' || pathOnly === '/signup' || pathOnly === '/logout') return '';
+    return raw;
+  }
+
+  function syncModalLinks() {
+    const safeNext = getSafeNext();
+    const qs = safeNext ? `?next=${encodeURIComponent(safeNext)}` : '';
+    if (signupPageLink) signupPageLink.href = `/signup${qs}`;
+    if (loginPageLink) loginPageLink.href = `/login${qs}`;
+    if (quickPageLink) quickPageLink.href = `/login${qs}`;
+    if (settingsLink) settingsLink.href = safeNext ? `/my/account?next=${encodeURIComponent(safeNext)}` : '/my/account';
+  }
+
+  function finishAuthSuccess(sessionData: unknown) {
+    try {
+      window.dispatchEvent(new CustomEvent('rbx:account-claimed', { detail: sessionData }));
+    } catch {
+      // ignore dispatch failure
+    }
+    const safeNext = getSafeNext();
+    if (safeNext) {
+      window.location.href = safeNext;
+    } else {
+      window.location.reload();
+    }
+  }
+
+  function clearFieldInvalid(el: HTMLElement | null) {
+    el?.removeAttribute('aria-invalid');
+  }
+
+  function setFieldInvalid(el: HTMLElement | null) {
+    el?.setAttribute('aria-invalid', 'true');
+  }
+
+  function resetPasswordToggle(input: HTMLInputElement | null, btn: HTMLButtonElement | null) {
+    if (input) input.type = 'password';
+    if (btn) {
+      btn.setAttribute('aria-pressed', 'false');
+      btn.setAttribute('aria-label', 'Show password');
+      btn.textContent = 'Show';
+    }
+  }
+
+  function bindPasswordToggle(input: HTMLInputElement | null, btn: HTMLButtonElement | null) {
+    if (!input || !btn) return;
+    btn.addEventListener('click', () => {
+      const showing = input.type === 'text';
+      input.type = showing ? 'password' : 'text';
+      btn.setAttribute('aria-pressed', showing ? 'false' : 'true');
+      btn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+      btn.textContent = showing ? 'Show' : 'Hide';
+      input.focus();
+    });
+  }
+
+  function parseAuthErrorMessage(data: unknown, fallback: string): string {
+    if (!data || typeof data !== 'object') return fallback;
+    const obj = data as Record<string, unknown>;
+    if (Array.isArray(obj.errors) && obj.errors.length > 0) {
+      const first = obj.errors[0];
+      if (first && typeof first === 'object') {
+        const f = first as Record<string, unknown>;
+        if (typeof f.userFacingMessage === 'string' && f.userFacingMessage.trim()) return f.userFacingMessage.trim();
+        if (typeof f.message === 'string' && f.message.trim()) return f.message.trim();
+      }
+    }
+    if (typeof obj.message === 'string' && obj.message.trim()) return obj.message.trim();
+    if (typeof obj.error === 'string' && obj.error.trim()) return obj.error.trim();
+    return fallback;
+  }
+
+  function parseRetryAfterSec(res: Response, data: unknown): number {
+    const hdr = res.headers.get('Retry-After');
+    if (hdr) {
+      const trimmed = hdr.trim();
+      if (/^\d+$/.test(trimmed)) {
+        const sec = parseInt(trimmed, 10);
+        if (Number.isFinite(sec) && sec > 0) return Math.min(sec, 3600);
+      } else {
+        const dateMs = Date.parse(trimmed);
+        if (!Number.isNaN(dateMs)) {
+          const diff = Math.ceil((dateMs - Date.now()) / 1000);
+          if (diff > 0) return Math.min(diff, 3600);
+        }
+      }
+    }
+    if (data && typeof data === 'object') {
+      const obj = data as Record<string, unknown>;
+      const raw = obj.retryAfter ?? obj.retryAfterSec ?? obj.retry_after;
+      const num = Number(raw);
+      if (Number.isFinite(num) && num > 0) return Math.min(Math.ceil(num), 3600);
+    }
+    return 60;
+  }
+
+  function setRateLimitedControls(disabled: boolean) {
+    if (siSubmit) siSubmit.disabled = disabled;
+    if (suSubmit) suSubmit.disabled = disabled;
+    if (otpSendBtn) otpSendBtn.disabled = disabled;
+    if (otpVerifyBtn) otpVerifyBtn.disabled = disabled;
+    if (newBtn) newBtn.disabled = disabled;
+    if (otpResendBtn) {
+      const resendWait = Math.ceil((otpResendUntilMs - Date.now()) / 1000);
+      otpResendBtn.disabled = disabled || resendWait > 0;
+    }
+  }
+
+  function stopRateLimitTimer() {
+    if (rateLimitTimer !== null) {
+      window.clearInterval(rateLimitTimer);
+      rateLimitTimer = null;
+    }
+  }
+
+  function applyRateLimit(seconds: number) {
+    const safeSec = Math.max(1, Math.min(Math.ceil(seconds), 3600));
+    rateLimitUntilMs = Math.max(rateLimitUntilMs, Date.now() + safeSec * 1000);
+    setRateLimitedControls(true);
+    const render = () => {
+      const left = Math.ceil((rateLimitUntilMs - Date.now()) / 1000);
+      if (left <= 0) {
+        stopRateLimitTimer();
+        rateLimitUntilMs = 0;
+        if (rateLimitEl) {
+          rateLimitEl.hidden = true;
+          rateLimitEl.textContent = '';
+        }
+        setRateLimitedControls(false);
+        return;
+      }
+      if (rateLimitEl) {
+        rateLimitEl.textContent = `Too many attempts. Please wait ${left}s before trying again.`;
+        rateLimitEl.hidden = false;
+      }
+    };
+    render();
+    if (rateLimitTimer === null) {
+      rateLimitTimer = window.setInterval(render, 1000);
+    }
+  }
+
+  function showModalError(msg: string) {
+    if (!errEl) return;
+    errEl.textContent = msg;
+    errEl.hidden = false;
+  }
+
+  function hideModalError() {
+    if (!errEl) return;
+    errEl.hidden = true;
+    errEl.textContent = '';
+  }
+
+  function syncModalHeading() {
+    if (!modalTitle) return;
+    if (signupForm && !signupForm.hidden) {
+      modalTitle.textContent = 'Sign Up for Roblox';
+    } else if (otpPanel && !otpPanel.hidden) {
+      modalTitle.textContent = 'One-Time Code';
+    } else if (quickPanel && !quickPanel.hidden) {
+      modalTitle.textContent = 'Quick Sign-in';
+    } else {
+      modalTitle.textContent = 'Login to Roblox';
+    }
+  }
+
+  function stopQuickTimers() {
+    if (pollTimer !== null) {
+      window.clearInterval(pollTimer);
+      pollTimer = null;
+    }
+    if (tickTimer !== null) {
+      window.clearInterval(tickTimer);
+      tickTimer = null;
+    }
+    quickPollInFlight = false;
+  }
+
+  function stopOtpTimers() {
+    if (otpResendTimer !== null) {
+      window.clearInterval(otpResendTimer);
+      otpResendTimer = null;
+    }
+    if (otpTtlTimer !== null) {
+      window.clearInterval(otpTtlTimer);
+      otpTtlTimer = null;
+    }
+  }
+
+  function stopAllTimers() {
+    stopQuickTimers();
+    stopOtpTimers();
+    stopRateLimitTimer();
+    if (copyResetTimer !== null) {
+      window.clearTimeout(copyResetTimer);
+      copyResetTimer = null;
+    }
+  }
+
+  function startOtpResendCooldown(seconds: number) {
+    if (otpResendTimer !== null) {
+      window.clearInterval(otpResendTimer);
+      otpResendTimer = null;
+    }
+    otpResendUntilMs = Date.now() + Math.max(1, seconds) * 1000;
+    const render = () => {
+      const left = Math.ceil((otpResendUntilMs - Date.now()) / 1000);
+      if (!otpResendBtn) return;
+      if (left <= 0) {
+        if (otpResendTimer !== null) {
+          window.clearInterval(otpResendTimer);
+          otpResendTimer = null;
+        }
+        otpResendUntilMs = 0;
+        otpResendBtn.disabled = Date.now() < rateLimitUntilMs;
+        otpResendBtn.textContent = 'Resend Code';
+        return;
+      }
+      otpResendBtn.disabled = true;
+      otpResendBtn.textContent = `Resend Code (${left}s)`;
+    };
+    render();
+    otpResendTimer = window.setInterval(render, 1000);
+  }
+
+  function startOtpTtl(seconds: number) {
+    if (otpTtlTimer !== null) {
+      window.clearInterval(otpTtlTimer);
+      otpTtlTimer = null;
+    }
+    otpExpiresAtMs = Date.now() + Math.max(1, seconds) * 1000;
+    const render = () => {
+      if (!otpTtlEl) return;
+      const left = Math.max(0, Math.ceil((otpExpiresAtMs - Date.now()) / 1000));
+      otpTtlEl.hidden = false;
+      if (left <= 0) {
+        if (otpTtlTimer !== null) {
+          window.clearInterval(otpTtlTimer);
+          otpTtlTimer = null;
+        }
+        otpTtlEl.textContent = 'Code expired. Request a new code.';
+        return;
+      }
+      otpTtlEl.textContent = `Expires in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    };
+    render();
+    otpTtlTimer = window.setInterval(render, 1000);
+  }
+
+  function formatLeft(ms: number): string {
+    const t = Math.max(0, Math.ceil(ms / 1000));
+    return `Expires in ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+  }
+
+  function getFocusableElements(): HTMLElement[] {
+    if (!modalBackdrop) return [];
+    const selector = [
+      'a[href]',
+      'button:not([disabled])',
+      'input:not([disabled]):not([type="hidden"])',
+      'select:not([disabled])',
+      'textarea:not([disabled])',
+      '[tabindex]:not([tabindex="-1"])',
+    ].join(',');
+    return Array.from(modalBackdrop.querySelectorAll<HTMLElement>(selector)).filter((el) => {
+      if (el.hidden || el.closest('[hidden]')) return false;
+      return el.offsetParent !== null;
+    });
+  }
+
+  function focusInitialField() {
+    if (signupForm && !signupForm.hidden) {
+      suAccount?.focus();
+    } else if (otpPanel && !otpPanel.hidden) {
+      if (otpVerifyForm && !otpVerifyForm.hidden) otpCode?.focus();
+      else otpIdentifier?.focus();
+    } else if (quickPanel && !quickPanel.hidden) {
+      copyBtn?.focus();
+    } else {
+      siAccount?.focus();
+    }
+  }
+
+  function restoreFocus() {
+    const target = lastFocusedEl;
+    lastFocusedEl = null;
+    if (target && target.isConnected && typeof target.focus === 'function') {
+      target.focus();
+    }
+  }
+
+  function closeModalFromComponent() {
+    if (!modalBackdrop || modalBackdrop.hidden) return;
+    if (modalClose) {
+      modalClose.click();
+    } else {
+      modalBackdrop.hidden = true;
+    }
+  }
+
+  function validateUsernameFormat(username: string): string | null {
+    if (username.length < 3 || username.length > 20) return 'Username must be 3 to 20 characters.';
+    if (!/^[A-Za-z0-9_]+$/.test(username)) return 'Username can only contain letters, numbers, and one underscore.';
+    if (username.startsWith('_') || username.endsWith('_')) return 'Username cannot start or end with an underscore.';
+    if ((username.match(/_/g) || []).length > 1) return 'Username can contain at most one underscore.';
+    return null;
+  }
+
+  async function hideQuick(sendCancel: boolean) {
+    const cur = state;
+    stopQuickTimers();
+    state = null;
+    quickPollPausedUntilMs = 0;
+    if (sendCancel && cur) {
+      try {
+        await fetch('/roblox/account/quick-login/cancel', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ code: cur.code, privateKey: cur.privateKey }),
+        });
+      } catch {
+        // ignore cancel failure
+      }
+    }
+    if (quickPanel) quickPanel.hidden = true;
+    if (signinForm && (!signupForm || signupForm.hidden)) signinForm.hidden = false;
+    syncModalHeading();
+  }
+
+  async function startQuick() {
+    if (Date.now() < rateLimitUntilMs) return;
+    stopQuickTimers();
+    hideModalError();
+    syncModalLinks();
+    quickPollPausedUntilMs = 0;
+    if (signinForm) signinForm.hidden = true;
+    if (signupForm) signupForm.hidden = true;
+    if (otpPanel) otpPanel.hidden = true;
+    if (quickPanel) quickPanel.hidden = false;
+    syncModalHeading();
+    if (codeEl) codeEl.textContent = '...';
+    if (statusEl) statusEl.textContent = 'Generating code...';
+    if (countdownEl) countdownEl.textContent = '';
+    if (approveLink) approveLink.hidden = true;
+    if (copyBtn) {
+      copyBtn.disabled = true;
+      copyBtn.textContent = 'Copy Code';
+    }
+    if (newBtn) newBtn.disabled = true;
+
+    try {
+      const res = await fetch('/roblox/account/quick-login/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 429) {
+        applyRateLimit(parseRetryAfterSec(res, data));
+        throw new Error(parseAuthErrorMessage(data, 'Too many Quick Sign-in requests.'));
+      }
+      if (!res.ok) throw new Error(parseAuthErrorMessage(data, 'Could not generate Quick Sign-in code.'));
+      const code = String(data.code || '');
+      const displayCode = String(data.displayCode || code);
+      const privateKey = String(data.privateKey || '');
+      const ttlSec = Number(data.ttlSeconds || 300);
+
+      state = { code, privateKey, expiresAtMs: Date.now() + ttlSec * 1000 };
+      if (codeEl) codeEl.textContent = displayCode;
+      if (statusEl) statusEl.textContent = 'Waiting for approval...';
+      if (countdownEl) countdownEl.textContent = formatLeft(ttlSec * 1000);
+      if (copyBtn) copyBtn.disabled = !code;
+      if (approveLink) {
+        const safeNext = getSafeNext();
+        const nextParam = safeNext ? `&next=${encodeURIComponent(safeNext)}` : '';
+        approveLink.href = `/my/account?quickCode=${encodeURIComponent(code)}${nextParam}`;
+        approveLink.hidden = false;
+      }
+
+      tickTimer = window.setInterval(() => {
+        if (!state) return;
+        const left = state.expiresAtMs - Date.now();
+        if (countdownEl) countdownEl.textContent = formatLeft(left);
+        if (left <= 0) {
+          stopQuickTimers();
+          if (statusEl) statusEl.textContent = 'Code expired. Generate a new code.';
+        }
+      }, 1000);
+
+      pollTimer = window.setInterval(async () => {
+        if (!state || quickPollInFlight || Date.now() < quickPollPausedUntilMs) return;
+        const active = state;
+        quickPollInFlight = true;
+        try {
+          const sRes = await fetch('/roblox/account/quick-login/status', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ code: active.code, privateKey: active.privateKey }),
+          });
+          if (!state || state.code !== active.code) return;
+          if (sRes.status === 429) {
+            const sErr = await sRes.json().catch(() => ({}));
+            const waitSec = parseRetryAfterSec(sRes, sErr);
+            quickPollPausedUntilMs = Date.now() + waitSec * 1000;
+            applyRateLimit(waitSec);
+            if (statusEl) statusEl.textContent = `Rate limited. Retrying in ${waitSec}s...`;
+            return;
+          }
+          if (!sRes.ok) return;
+          const sData = await sRes.json().catch(() => ({}));
+          const st = String(sData.status || '');
+          if (statusEl && statusEl.textContent?.startsWith('Rate limited') && st !== 'Validated') {
+            statusEl.textContent = 'Waiting for approval...';
+          }
+          if (st === 'Validated') {
+            stopQuickTimers();
+            if (statusEl) statusEl.textContent = 'Approved! Signing you in...';
+            const rRes = await fetch('/roblox/account/quick-login/redeem', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'same-origin',
+              body: JSON.stringify({ code: active.code, privateKey: active.privateKey }),
+            });
+            const rData = await rRes.json().catch(() => ({}));
+            if (rRes.status === 429) {
+              applyRateLimit(parseRetryAfterSec(rRes, rData));
+              throw new Error(parseAuthErrorMessage(rData, 'Too many attempts. Please try again later.'));
+            }
+            if (!rRes.ok) {
+              throw new Error(parseAuthErrorMessage(rData, 'Could not redeem Quick Sign-in code.'));
+            }
+            state = null;
+            finishAuthSuccess(rData);
+          } else if (st === 'CodeExpired') {
+            stopQuickTimers();
+            if (statusEl) statusEl.textContent = 'Code expired. Generate a new code.';
+          } else if (st === 'Cancelled' || st === 'CodeInvalid') {
+            stopQuickTimers();
+            if (statusEl) statusEl.textContent = 'Code is no longer valid.';
+          }
+        } catch (err) {
+          stopQuickTimers();
+          showModalError(err instanceof Error ? err.message : 'Quick Sign-in failed.');
+        } finally {
+          quickPollInFlight = false;
+        }
+      }, 2000);
+    } catch (err) {
+      if (codeEl) codeEl.textContent = '--- ---';
+      if (statusEl) statusEl.textContent = 'Failed to create code.';
+      showModalError(err instanceof Error ? err.message : 'Quick Sign-in unavailable.');
+    } finally {
+      if (newBtn) newBtn.disabled = Date.now() < rateLimitUntilMs;
+    }
+  }
+
+  function setModalOtpVisible(visible: boolean) {
+    stopOtpTimers();
+    if (quickPanel) quickPanel.hidden = true;
+    if (signupForm) signupForm.hidden = true;
+    if (signinForm) signinForm.hidden = visible;
+    if (otpPanel) otpPanel.hidden = !visible;
+    syncModalHeading();
+    if (visible) {
+      otpSessionToken = '';
+      if (otpSendForm) otpSendForm.hidden = false;
+      if (otpVerifyForm) otpVerifyForm.hidden = true;
+      if (otpNotice) {
+        otpNotice.hidden = true;
+        otpNotice.textContent = '';
+      }
+      if (otpTtlEl) {
+        otpTtlEl.hidden = true;
+        otpTtlEl.textContent = '';
+      }
+      if (otpCode) {
+        otpCode.value = '';
+        clearFieldInvalid(otpCode);
+      }
+      clearFieldInvalid(otpIdentifier);
+      if (otpIdentifier && siAccount?.value.trim()) {
+        otpIdentifier.value = siAccount.value.trim();
+      }
+      otpIdentifier?.focus();
+    }
+  }
+
+  bindPasswordToggle(siCred, siPwToggle);
+  bindPasswordToggle(suCred, suPwToggle);
+  syncModalLinks();
+
+  // Intercept Sign In submit in capture phase so shell.ts does not double-POST.
+  signinForm?.addEventListener(
+    'submit',
+    async (e) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      hideModalError();
+      clearFieldInvalid(siAccount);
+      clearFieldInvalid(siCred);
+
+      if (Date.now() < rateLimitUntilMs) return;
+
+      const account = (siAccount?.value || '').trim();
+      const credential = siCred?.value || '';
+      if (!account) {
+        setFieldInvalid(siAccount);
+        showModalError('Enter your username or email.');
+        siAccount?.focus();
+        return;
+      }
+      if (!credential) {
+        setFieldInvalid(siCred);
+        showModalError('Enter your password.');
+        siCred?.focus();
+        return;
+      }
+
+      resetPasswordToggle(siCred, siPwToggle);
+      if (siSubmit) {
+        siSubmit.disabled = true;
+        siSubmit.textContent = 'Logging in...';
+      }
+
+      try {
+        const res = await fetch('/roblox/account/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ account, credential }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 429) {
+          applyRateLimit(parseRetryAfterSec(res, data));
+          showModalError(parseAuthErrorMessage(data, 'Too many login attempts. Please wait and try again.'));
+          return;
+        }
+        if (!res.ok) {
+          setFieldInvalid(siCred);
+          showModalError(parseAuthErrorMessage(data, 'Incorrect username or password. Please try again.'));
+          siCred?.focus();
+          return;
+        }
+        finishAuthSuccess(data);
+      } catch (err) {
+        showModalError(err instanceof Error ? err.message : 'Sign in failed. Please try again.');
+      } finally {
+        if (siSubmit) {
+          siSubmit.disabled = Date.now() < rateLimitUntilMs;
+          siSubmit.textContent = 'Log In';
+        }
+      }
+    },
+    true,
+  );
+
+  // Intercept Sign Up submit in capture phase so shell.ts does not double-POST.
+  signupForm?.addEventListener(
+    'submit',
+    async (e) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      hideModalError();
+      clearFieldInvalid(suAccount);
+      clearFieldInvalid(suCred);
+
+      if (Date.now() < rateLimitUntilMs) return;
+
+      const fd = new FormData(signupForm);
+      const account = String(fd.get('account') || '').trim();
+      const credential = String(fd.get('credential') || '');
+      const displayName = String(fd.get('displayName') || '').trim();
+      const gender = String(fd.get('gender') || '').trim();
+
+      const uErr = validateUsernameFormat(account);
+      if (uErr) {
+        setFieldInvalid(suAccount);
+        showModalError(uErr);
+        suAccount?.focus();
+        return;
+      }
+      if (credential.length < 8 || credential.length > 255) {
+        setFieldInvalid(suCred);
+        showModalError('Password must be between 8 and 255 characters.');
+        suCred?.focus();
+        return;
+      }
+      if (account && credential.toLowerCase() === account.toLowerCase()) {
+        setFieldInvalid(suCred);
+        showModalError('Password cannot match your username.');
+        suCred?.focus();
+        return;
+      }
+      if (/^(.)\1+$/.test(credential)) {
+        setFieldInvalid(suCred);
+        showModalError('Password is too simple. Use a mix of characters.');
+        suCred?.focus();
+        return;
+      }
+
+      resetPasswordToggle(suCred, suPwToggle);
+      if (suSubmit) {
+        suSubmit.disabled = true;
+        suSubmit.textContent = 'Signing up...';
+      }
+
+      try {
+        const body: Record<string, string> = { account, displayName, credential };
+        if (gender) body.gender = gender;
+        const res = await fetch('/roblox/account/signup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify(body),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 429) {
+          applyRateLimit(parseRetryAfterSec(res, data));
+          showModalError(parseAuthErrorMessage(data, 'Too many signup attempts. Please wait and try again.'));
+          return;
+        }
+        if (res.status === 409) {
+          setFieldInvalid(suAccount);
+          showModalError(parseAuthErrorMessage(data, 'This username is already in use.'));
+          suAccount?.focus();
+          return;
+        }
+        if (!res.ok) {
+          const code = typeof data.code === 'string' ? data.code : '';
+          if (code === 'INVALID_USERNAME') {
+            setFieldInvalid(suAccount);
+            suAccount?.focus();
+          } else if (code === 'INVALID_PASSWORD') {
+            setFieldInvalid(suCred);
+            suCred?.focus();
+          }
+          showModalError(parseAuthErrorMessage(data, 'Sign up failed. Please check your details.'));
+          return;
+        }
+        finishAuthSuccess(data);
+      } catch (err) {
+        showModalError(err instanceof Error ? err.message : 'Sign up failed. Please try again.');
+      } finally {
+        if (suSubmit) {
+          suSubmit.disabled = Date.now() < rateLimitUntilMs;
+          suSubmit.textContent = 'Sign Up';
+        }
+      }
+    },
+    true,
+  );
+
+  siAccount?.addEventListener('input', () => clearFieldInvalid(siAccount));
+  siCred?.addEventListener('input', () => clearFieldInvalid(siCred));
+  suAccount?.addEventListener('input', () => clearFieldInvalid(suAccount));
+  suCred?.addEventListener('input', () => clearFieldInvalid(suCred));
+  otpIdentifier?.addEventListener('input', () => clearFieldInvalid(otpIdentifier));
+
+  otpCode?.addEventListener('input', () => {
+    clearFieldInvalid(otpCode);
+    const digits = otpCode.value.replace(/\D/g, '').slice(0, 6);
+    if (otpCode.value !== digits) otpCode.value = digits;
+  });
+
+  genderBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const selected = btn.getAttribute('aria-pressed') === 'true';
+      genderBtns.forEach((b) => b.setAttribute('aria-pressed', 'false'));
+      if (!selected) {
+        btn.setAttribute('aria-pressed', 'true');
+        if (genderInput) genderInput.value = btn.dataset.modalGender || '';
+      } else if (genderInput) {
+        genderInput.value = '';
+      }
+    });
+  });
+
+  document.addEventListener(
+    'click',
+    (e) => {
+      const target = e.target as HTMLElement | null;
+      const trigger = target?.closest<HTMLElement>('[data-open-auth]');
+      if (!trigger) return;
+      if (modalBackdrop && !modalBackdrop.contains(trigger)) {
+        lastFocusedEl = trigger;
+      }
+      const mode = trigger.dataset.openAuth === 'signup' ? 'signup' : 'signin';
+      stopQuickTimers();
+      stopOtpTimers();
+      hideModalError();
+      syncModalLinks();
+      resetPasswordToggle(siCred, siPwToggle);
+      resetPasswordToggle(suCred, suPwToggle);
+      if (quickPanel) quickPanel.hidden = true;
+      if (otpPanel) otpPanel.hidden = true;
+      if (signinForm) signinForm.hidden = mode !== 'signin';
+      if (signupForm) signupForm.hidden = mode !== 'signup';
+      syncModalHeading();
+    },
+    true,
+  );
+
+  otpOpenBtn?.addEventListener('click', () => {
+    stopQuickTimers();
+    hideModalError();
+    setModalOtpVisible(true);
+  });
+  otpBackBtn?.addEventListener('click', () => {
+    hideModalError();
+    setModalOtpVisible(false);
+  });
+
+  otpSendForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    hideModalError();
+    clearFieldInvalid(otpIdentifier);
+    if (Date.now() < rateLimitUntilMs) return;
+
+    const contactValue = (otpIdentifier?.value || '').trim();
+    if (!contactValue) {
+      setFieldInvalid(otpIdentifier);
+      showModalError('Enter your username or email.');
+      otpIdentifier?.focus();
+      return;
+    }
+    if (otpSendBtn) {
+      otpSendBtn.disabled = true;
+      otpSendBtn.textContent = 'Sending...';
+    }
+    try {
+      const res = await fetch('/roblox/account/otp/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ contactValue }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 429) {
+        applyRateLimit(parseRetryAfterSec(res, data));
+        throw new Error(parseAuthErrorMessage(data, 'Too many OTP requests. Please wait.'));
+      }
+      if (!res.ok || !data.otpSessionToken) {
+        setFieldInvalid(otpIdentifier);
+        throw new Error(parseAuthErrorMessage(data, 'Could not send one-time code.'));
+      }
+      otpSessionToken = String(data.otpSessionToken);
+      if (otpSendForm) otpSendForm.hidden = true;
+      if (otpVerifyForm) otpVerifyForm.hidden = false;
+      if (otpNotice && data.delivery === 'local' && data.code) {
+        otpNotice.textContent = `Local delivery code (no external SMTP configured): ${String(data.code)}`;
+        otpNotice.hidden = false;
+      }
+      startOtpResendCooldown(30);
+      if (Number(data.ttlSeconds || data.expiresInSec || 0) > 0) {
+        startOtpTtl(Number(data.ttlSeconds || data.expiresInSec));
+      }
+      otpCode?.focus();
+    } catch (err) {
+      showModalError(err instanceof Error ? err.message : 'Could not send one-time code.');
+    } finally {
+      if (otpSendBtn) {
+        otpSendBtn.disabled = Date.now() < rateLimitUntilMs;
+        otpSendBtn.textContent = 'Send Code';
+      }
+    }
+  });
+
+  otpResendBtn?.addEventListener('click', async () => {
+    if (!otpSessionToken || Date.now() < rateLimitUntilMs || Date.now() < otpResendUntilMs) return;
+    hideModalError();
+    if (otpResendBtn) {
+      otpResendBtn.disabled = true;
+      otpResendBtn.textContent = 'Resending...';
+    }
+    try {
+      const res = await fetch('/roblox/account/otp/resend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ otpSessionToken }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 429) {
+        applyRateLimit(parseRetryAfterSec(res, data));
+        throw new Error(parseAuthErrorMessage(data, 'Too many OTP requests. Please wait.'));
+      }
+      if (res.status === 410) {
+        otpSessionToken = '';
+        if (otpSendForm) otpSendForm.hidden = false;
+        if (otpVerifyForm) otpVerifyForm.hidden = true;
+        throw new Error(parseAuthErrorMessage(data, 'One-time code expired. Request a new code.'));
+      }
+      if (!res.ok) {
+        throw new Error(parseAuthErrorMessage(data, 'Could not resend code.'));
+      }
+      if (otpNotice && data.delivery === 'local' && data.code) {
+        otpNotice.textContent = `Local delivery code (no external SMTP configured): ${String(data.code)}`;
+        otpNotice.hidden = false;
+      }
+      startOtpResendCooldown(30);
+      if (Number(data.ttlSeconds || data.expiresInSec || 0) > 0) {
+        startOtpTtl(Number(data.ttlSeconds || data.expiresInSec));
+      }
+      if (otpCode) {
+        otpCode.value = '';
+        otpCode.focus();
+      }
+    } catch (err) {
+      showModalError(err instanceof Error ? err.message : 'Could not resend code.');
+    } finally {
+      if (otpResendBtn) {
+        const wait = Math.ceil((otpResendUntilMs - Date.now()) / 1000);
+        if (wait <= 0) {
+          otpResendBtn.disabled = Date.now() < rateLimitUntilMs;
+          otpResendBtn.textContent = 'Resend Code';
+        }
+      }
+    }
+  });
+
+  otpVerifyForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    hideModalError();
+    clearFieldInvalid(otpCode);
+    if (Date.now() < rateLimitUntilMs) return;
+
+    const passCode = (otpCode?.value || '').trim();
+    if (!otpSessionToken || !/^\d{6}$/.test(passCode)) {
+      setFieldInvalid(otpCode);
+      showModalError('Enter the 6-digit one-time code.');
+      otpCode?.focus();
+      return;
+    }
+    if (otpVerifyBtn) {
+      otpVerifyBtn.disabled = true;
+      otpVerifyBtn.textContent = 'Verifying...';
+    }
+    try {
+      const res = await fetch('/roblox/account/otp/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ otpSessionToken, passCode }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 429) {
+        applyRateLimit(parseRetryAfterSec(res, data));
+        throw new Error(parseAuthErrorMessage(data, 'Too many invalid attempts. Please wait.'));
+      }
+      if (res.status === 410) {
+        otpSessionToken = '';
+        if (otpSendForm) otpSendForm.hidden = false;
+        if (otpVerifyForm) otpVerifyForm.hidden = true;
+        throw new Error(parseAuthErrorMessage(data, 'One-time code expired. Request a new code.'));
+      }
+      if (!res.ok) {
+        setFieldInvalid(otpCode);
+        throw new Error(parseAuthErrorMessage(data, 'Invalid one-time code.'));
+      }
+      otpSessionToken = '';
+      stopOtpTimers();
+      finishAuthSuccess(data);
+    } catch (err) {
+      showModalError(err instanceof Error ? err.message : 'Invalid one-time code.');
+    } finally {
+      if (otpVerifyBtn) {
+        otpVerifyBtn.disabled = Date.now() < rateLimitUntilMs;
+        otpVerifyBtn.textContent = 'Verify & Log In';
+      }
+    }
+  });
+
+  copyBtn?.addEventListener('click', async () => {
+    const raw = (state?.code || codeEl?.textContent || '').replace(/\s+/g, '').trim();
+    if (!raw || raw === '------') return;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(raw);
+      } else {
+        throw new Error('Clipboard unavailable');
+      }
+      copyBtn.textContent = 'Copied!';
+    } catch {
+      if (codeEl) {
+        const range = document.createRange();
+        range.selectNodeContents(codeEl);
+        const sel = window.getSelection();
+        sel?.removeAllRanges();
+        sel?.addRange(range);
+      }
+      copyBtn.textContent = 'Selected!';
+    }
+    if (copyResetTimer !== null) window.clearTimeout(copyResetTimer);
+    copyResetTimer = window.setTimeout(() => {
+      if (copyBtn) copyBtn.textContent = 'Copy Code';
+      copyResetTimer = null;
+    }, 1800);
+  });
+
+  openBtn?.addEventListener('click', () => {
+    void startQuick();
+  });
+  newBtn?.addEventListener('click', () => {
+    void startQuick();
+  });
+  cancelBtn?.addEventListener('click', () => {
+    void hideQuick(true);
+  });
+  modalClose?.addEventListener('click', () => {
+    void hideQuick(false);
+    if (otpPanel && !otpPanel.hidden) setModalOtpVisible(false);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (!modalBackdrop || modalBackdrop.hidden) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (quickPanel && !quickPanel.hidden) {
+        void hideQuick(true);
+        return;
+      }
+      if (otpPanel && !otpPanel.hidden) {
+        hideModalError();
+        setModalOtpVisible(false);
+        return;
+      }
+      closeModalFromComponent();
+      return;
+    }
+    if (e.key === 'Tab') {
+      const focusable = getFocusableElements();
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (e.shiftKey) {
+        if (!active || !modalBackdrop.contains(active) || active === first) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (!active || !modalBackdrop.contains(active) || active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  });
+
+  const modalObserver = modalBackdrop
+    ? new MutationObserver(() => {
+        const isHidden = modalBackdrop.hidden;
+        if (modalWasHidden && !isHidden) {
+          modalWasHidden = false;
+          if (!lastFocusedEl && document.activeElement instanceof HTMLElement && !modalBackdrop.contains(document.activeElement)) {
+            lastFocusedEl = document.activeElement;
+          }
+          hideModalError();
+          syncModalLinks();
+          syncModalHeading();
+          window.requestAnimationFrame(() => focusInitialField());
+        } else if (!modalWasHidden && isHidden) {
+          modalWasHidden = true;
+          stopQuickTimers();
+          stopOtpTimers();
+          resetPasswordToggle(siCred, siPwToggle);
+          resetPasswordToggle(suCred, suPwToggle);
+          restoreFocus();
+        }
+      })
+    : null;
+
+  if (modalBackdrop && modalObserver) {
+    modalObserver.observe(modalBackdrop, { attributes: true, attributeFilter: ['hidden'] });
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('[data-fracital-provider]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const provider = (btn.dataset.fracitalProvider || 'fracital') as FracitalProvider;
+      void startFracitalSignIn(provider);
+    });
+  });
+
+  window.addEventListener('pagehide', () => {
+    stopAllTimers();
+    modalObserver?.disconnect();
+  });
+</script>
+
+<style is:global>
+  .rbx-auth-modal-head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+
+  .rbx-auth-modal-brand {
+    display: flex;
+    justify-content: center;
+    margin: 0 0 8px;
+  }
+
+  .rbx-auth-modal-title {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.25;
+    text-align: center;
+    color: var(--rbx-text-primary);
+  }
+
+  .rbx-auth-modal-alert {
+    margin-bottom: 12px;
+  }
+
+  .rbx-modal-rate-limit {
+    background: #fff4e5;
+    border: 1px solid #f5c26b;
+    color: #7c4a03;
+  }
+
+  html[data-theme='dark'] .rbx-modal-rate-limit {
+    background: rgba(245, 194, 107, 0.14);
+    border-color: rgba(245, 194, 107, 0.42);
+    color: #ffd791;
+  }
+
+  html[data-theme='dark'] #rbx-modal-auth-error {
+    background: rgba(235, 87, 87, 0.16);
+    border: 1px solid rgba(255, 107, 107, 0.45);
+    color: #ffb4b4;
+  }
+
+  html[data-theme='dark'] #rbx-modal-otp-notice {
+    background: rgba(51, 95, 255, 0.18);
+    border: 1px solid rgba(114, 148, 255, 0.45);
+    color: #d6e2ff;
+  }
+
+  .rbx-auth-modal-form {
+    margin: 0;
+  }
+
+  .rbx-auth-modal-field {
+    margin-bottom: 12px;
+  }
+
+  .rbx-auth-modal-input {
+    width: 100%;
+    height: 38px;
+    padding: 5px 12px;
+    font-size: 16px;
+    border-radius: 8px;
+    box-sizing: border-box;
+  }
+
+  .rbx-auth-modal-input[aria-invalid='true'] {
+    border-color: #d93025;
+  }
+
+  html[data-theme='dark'] .rbx-auth-modal-input {
+    background: #191b1d;
+    border-color: rgba(255, 255, 255, 0.2);
+    color: #f7f7f8;
+  }
+
+  html[data-theme='dark'] .rbx-auth-modal-input::placeholder {
+    color: rgba(247, 247, 248, 0.56);
+  }
+
+  html[data-theme='dark'] .rbx-auth-modal-input[aria-invalid='true'] {
+    border-color: #ff6b6b;
+  }
+
+  .rbx-modal-pw-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .rbx-modal-pw-input {
+    padding-right: 58px;
+  }
+
+  .rbx-modal-pw-toggle {
+    position: absolute;
+    right: 6px;
+    height: 26px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--rbx-text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .rbx-modal-pw-toggle:hover {
+    background: var(--rbx-pill-hover);
+    color: var(--rbx-text-primary);
+  }
+
+  .rbx-modal-pw-toggle:focus-visible {
+    outline: 2px solid var(--rbx-accent, #335fff);
+    outline-offset: 1px;
+  }
+
+  html[data-theme='dark'] .rbx-modal-pw-toggle {
+    color: #c7cbce;
+  }
+
+  html[data-theme='dark'] .rbx-modal-pw-toggle:hover {
+    background: rgba(208, 217, 251, 0.14);
+    color: #ffffff;
+  }
+
+  .rbx-auth-modal-select {
+    height: 38px;
+    font-size: 14px;
+    border-radius: 8px;
+  }
+
+  html[data-theme='dark'] .rbx-auth-modal-select {
+    background: #191b1d;
+    border-color: rgba(255, 255, 255, 0.2);
+    color: #f7f7f8;
+  }
+
+  .rbx-auth-modal-submit {
+    width: 100%;
+    height: 36px;
+    margin: 2px 0 0;
+    font-size: 16px;
+    font-weight: 500;
+    border-radius: 8px;
+    background: transparent;
+    border: 1px solid var(--rbx-border-strong);
+    color: var(--rbx-text-primary);
+  }
+
+  .rbx-auth-modal-submit:hover:not(:disabled) {
+    background: var(--rbx-pill-hover);
+  }
+
+  html[data-theme='dark'] .rbx-auth-modal-submit {
+    border-color: rgba(255, 255, 255, 0.24);
+    color: #f7f7f8;
+  }
+
+  html[data-theme='dark'] .rbx-auth-modal-submit:hover:not(:disabled) {
+    background: rgba(208, 217, 251, 0.12);
+  }
+
+  .rbx-auth-modal-signup-submit {
+    width: 100%;
+    height: 36px;
+    margin-top: 4px;
+    font-size: 16px;
+    font-weight: 600;
+    border-radius: 8px;
+  }
+
+  .rbx-modal-gap-btn {
+    margin-bottom: 8px;
+  }
+
+  .rbx-modal-no-margin {
+    margin: 0;
+  }
+
+  .rbx-bday-row {
+    display: grid;
+    grid-template-columns: 1.35fr 0.85fr 1fr;
+    gap: 6px;
+  }
+
+  .rbx-modal-gender-group {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    border: 1px solid var(--rbx-border-strong);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--rbx-bg);
+  }
+
+  html[data-theme='dark'] .rbx-modal-gender-group {
+    background: #191b1d;
+    border-color: rgba(255, 255, 255, 0.2);
+  }
+
+  .rbx-modal-gender-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 38px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--rbx-text-secondary);
+    cursor: pointer;
+    transition: background-color 0.12s ease;
+  }
+
+  .rbx-modal-gender-btn + .rbx-modal-gender-btn {
+    border-left: 1px solid var(--rbx-border-strong);
+  }
+
+  html[data-theme='dark'] .rbx-modal-gender-btn + .rbx-modal-gender-btn {
+    border-left-color: rgba(255, 255, 255, 0.2);
+  }
+
+  .rbx-modal-gender-btn:hover {
+    background: var(--rbx-pill-hover);
+  }
+
+  .rbx-modal-gender-btn[aria-pressed='true'] {
+    background: rgba(51, 95, 255, 0.14);
+  }
+
+  .rbx-modal-sprite-icon {
+    display: inline-block;
+    width: 28px;
+    height: 28px;
+    vertical-align: middle;
+    background-repeat: no-repeat;
+    background-size: 200%;
+    background-image: url('/icons/roblox/official/icon-sprite.svg');
+  }
+
+  html[data-theme='dark'] .rbx-modal-sprite-icon {
+    background-image: url('/icons/roblox/official/sprite-checkbox-input-type.svg');
+  }
+
+  .rbx-modal-sprite-male {
+    background-position: 0 -140px;
+  }
+
+  .rbx-modal-gender-btn:hover .rbx-modal-sprite-male,
+  .rbx-modal-gender-btn[aria-pressed='true'] .rbx-modal-sprite-male {
+    background-position: -28px -140px;
+  }
+
+  .rbx-modal-sprite-female {
+    background-position: 0 -168px;
+  }
+
+  .rbx-modal-gender-btn:hover .rbx-modal-sprite-female,
+  .rbx-modal-gender-btn[aria-pressed='true'] .rbx-modal-sprite-female {
+    background-position: -28px -168px;
+  }
+
+  .rbx-modal-auth-links {
+    margin: 12px 0;
+    text-align: center;
+  }
+
+  .rbx-modal-auth-link {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--rbx-text-secondary);
+    text-decoration: none;
+  }
+
+  .rbx-modal-auth-link:hover {
+    color: var(--rbx-text-primary);
+    text-decoration: underline;
+  }
+
+  html[data-theme='dark'] .rbx-modal-auth-link {
+    color: #b8bcc0;
+  }
+
+  html[data-theme='dark'] .rbx-modal-auth-link:hover {
+    color: #ffffff;
+  }
+
+  .rbx-modal-auth-divider {
+    border-top: 1px solid var(--rbx-border);
+    margin: 12px 0;
+  }
+
+  html[data-theme='dark'] .rbx-modal-auth-divider {
+    border-top-color: rgba(255, 255, 255, 0.14);
+  }
+
+  .rbx-modal-alt-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .rbx-modal-alt-btn {
+    width: 100%;
+    height: 36px;
+    font-size: 15px;
+    font-weight: 500;
+    border-radius: 8px;
+    background: rgba(57, 59, 61, 0.08);
+    border: 1px solid transparent;
+    color: var(--rbx-text-primary);
+  }
+
+  html[data-theme='dark'] .rbx-modal-alt-btn {
+    background: rgba(208, 217, 251, 0.12);
+    color: #f7f7f8;
+  }
+
+  .rbx-modal-alt-btn:hover:not(:disabled) {
+    background: var(--rbx-pill-hover);
+  }
+
+  html[data-theme='dark'] .rbx-modal-alt-btn:hover:not(:disabled) {
+    background: rgba(208, 217, 251, 0.2);
+  }
+
+  .rbx-modal-sso-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .rbx-modal-sso-primary {
+    width: 100%;
+    height: 36px;
+    font-size: 14px;
+    font-weight: 600;
+    border-radius: 8px;
+    background: var(--rbx-accent, #335fff);
+    border: 1px solid transparent;
+    color: #ffffff;
+  }
+
+  .rbx-modal-sso-primary:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+
+  .rbx-modal-sso-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .rbx-modal-sso-btn {
+    width: 100%;
+    height: 34px;
+    font-size: 13px;
+    font-weight: 500;
+    border-radius: 8px;
+    background: rgba(57, 59, 61, 0.08);
+    border: 1px solid transparent;
+    color: var(--rbx-text-primary);
+  }
+
+  html[data-theme='dark'] .rbx-modal-sso-btn {
+    background: rgba(208, 217, 251, 0.12);
+    color: #f7f7f8;
+  }
+
+  .rbx-modal-sso-btn:hover:not(:disabled) {
+    background: var(--rbx-pill-hover);
+  }
+
+  html[data-theme='dark'] .rbx-modal-sso-btn:hover:not(:disabled) {
+    background: rgba(208, 217, 251, 0.2);
+  }
+
+  .rbx-modal-auth-switch {
+    margin-top: 16px;
+    text-align: center;
+    font-size: 14px;
+    color: var(--rbx-text-secondary);
+  }
+
+  html[data-theme='dark'] .rbx-modal-auth-switch {
+    color: #b8bcc0;
+  }
+
+  .rbx-modal-switch-btn {
+    border: 0;
+    padding: 0 2px;
+    background: transparent;
+    color: var(--color-content-link, var(--rbx-accent));
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .rbx-modal-switch-btn:hover {
+    text-decoration: underline;
+  }
+
+  .rbx-modal-switch-sep {
+    margin: 0 5px;
+    opacity: 0.6;
+  }
+
+  .rbx-modal-switch-link {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--rbx-text-secondary);
+    text-decoration: none;
+  }
+
+  .rbx-modal-switch-link:hover {
+    color: var(--rbx-text-primary);
+    text-decoration: underline;
+  }
+
+  html[data-theme='dark'] .rbx-modal-switch-link {
+    color: #b8bcc0;
+  }
+
+  html[data-theme='dark'] .rbx-modal-switch-link:hover {
+    color: #ffffff;
+  }
+
+  .rbx-modal-quick {
+    text-align: center;
+  }
+
+  .rbx-modal-quick-desc {
+    margin: 0 0 12px;
+    font-size: 13px;
+    color: var(--rbx-text-secondary);
+    line-height: 1.4;
+  }
+
+  html[data-theme='dark'] .rbx-modal-quick-desc {
+    color: #c7cbce;
+  }
+
+  .rbx-modal-quick-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    padding: 12px 8px;
+    border-radius: 8px;
+    background: var(--rbx-pill-bg, rgba(208, 217, 251, 0.12));
+    color: var(--rbx-text-primary);
+    user-select: all;
+  }
+
+  html[data-theme='dark'] .rbx-modal-quick-code {
+    background: #191b1d;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+  }
+
+  .rbx-modal-quick-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 10px 0 12px;
+    font-size: 12px;
+    color: var(--rbx-text-muted);
+  }
+
+  html[data-theme='dark'] .rbx-modal-quick-meta {
+    color: #a4a8ab;
+  }
+
+  .rbx-modal-quick-approve {
+    width: 100%;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    box-sizing: border-box;
+    border-radius: 8px;
+    margin-bottom: 8px;
+  }
+
+  .rbx-modal-quick-actions {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .rbx-modal-quick-footer {
+    margin-top: 10px;
+  }
+
+  .rbx-modal-otp-code-input {
+    text-align: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 0.22em;
+  }
+
+  #rbx-auth-modal button:focus-visible,
+  #rbx-auth-modal a:focus-visible,
+  #rbx-auth-modal input:focus-visible,
+  #rbx-auth-modal select:focus-visible,
+  #rbx-auth-modal [tabindex]:focus-visible {
+    outline: 2px solid var(--rbx-accent, #335fff);
+    outline-offset: 2px;
+  }
+
+  .rbx-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+</style>

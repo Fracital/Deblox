@@ -1,0 +1,677 @@
+---
+import '../styles/upstream/index.css';
+import '../styles/tokens.css';
+import '../styles/shell.css';
+import '../styles/pages.css';
+import TopNav from '../components/TopNav.astro';
+import Sidebar from '../components/Sidebar.astro';
+import ChatDrawer from '../components/ChatDrawer.astro';
+import SignInModal from '../components/SignInModal.astro';
+import GuestModal from '../components/GuestModal.astro';
+import DailyRewardModal from '../components/DailyRewardModal.astro';
+import Toast from '../components/Toast.astro';
+import RobloxFooter from '../components/RobloxFooter.astro';
+import RobloxAdSlot from '../components/RobloxAdSlot.astro';
+
+interface Props {
+  title: string;
+  activePath?: string;
+  hideSidebar?: boolean;
+  description?: string;
+  image?: string;
+  ogType?: 'website' | 'article' | 'profile';
+  noIndex?: boolean;
+  canonicalPath?: string;
+}
+
+const {
+  title,
+  activePath = Astro.url.pathname,
+  hideSidebar = false,
+  description = 'Roblox is the ultimate virtual universe that lets you create, share experiences with friends, and be anything you can imagine.',
+  image = '/icons/icon-512.png',
+  ogType = 'website',
+  noIndex = false,
+  canonicalPath = Astro.url.pathname,
+} = Astro.props;
+
+const fullTitle = `${title} - Roblox`;
+const canonicalUrl = Astro.site ? new URL(canonicalPath, Astro.site).toString() : canonicalPath;
+const ogImageUrl = Astro.site ? new URL(image, Astro.site).toString() : image;
+---
+<!doctype html>
+<html lang="en" data-theme="light" data-auth="guest">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="description" content={description} />
+    {noIndex && <meta name="robots" content="noindex, nofollow" />}
+    <link rel="canonical" href={canonicalUrl} />
+    <meta property="og:site_name" content="Roblox" />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageUrl} />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/svg+xml" href="/icons/roblox/favicon.svg" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <title>{fullTitle}</title>
+    <script is:inline>
+      (function () {
+        function resolveTheme(pref) {
+          if (pref === 'dark' || pref === 'light') return pref;
+          try {
+            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+              return 'dark';
+            }
+          } catch (_) {}
+          return 'light';
+        }
+        function applyTheme(theme) {
+          var root = document.documentElement;
+          root.dataset.theme = theme;
+          root.style.colorScheme = theme;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', theme === 'dark' ? '#191b1d' : '#ffffff');
+        }
+        var pref = null;
+        try {
+          pref = localStorage.getItem('rbx-theme');
+        } catch (_) {}
+        applyTheme(resolveTheme(pref));
+      })();
+    </script>
+  </head>
+  <body>
+    <a href="#container-main" class="rbx-skip-link">Skip to main content</a>
+    <TopNav activePath={activePath} />
+    <script is:inline define:vars={{ activePath }}>
+      (function () {
+        var navList = document.querySelector('.rbx-topnav-links');
+        if (navList && !navList.querySelector('a[href="/tix"]')) {
+          var li = document.createElement('li');
+          var link = document.createElement('a');
+          link.href = '/tix';
+          link.className = 'rbx-topnav-link';
+          link.textContent = 'Tix';
+          if (activePath === '/tix' || activePath.indexOf('/tix/') === 0) {
+            link.setAttribute('aria-current', 'page');
+          }
+          li.appendChild(link);
+          var robuxLink = navList.querySelector('a[href="/transactions"]');
+          var robuxLi = robuxLink ? robuxLink.closest('li') : null;
+          if (robuxLi && robuxLi.parentNode === navList) {
+            navList.insertBefore(li, robuxLi);
+          } else {
+            navList.appendChild(li);
+          }
+        }
+
+        var topnavRight = document.querySelector('.rbx-topnav-right');
+        var robuxPill = topnavRight ? topnavRight.querySelector('.rbx-robux-pill') : null;
+        if (topnavRight && !document.getElementById('rbx-tix-pill')) {
+          var tixPill = document.createElement('a');
+          tixPill.id = 'rbx-tix-pill';
+          tixPill.href = '/tix';
+          tixPill.className = 'rbx-robux-pill rbx-tix-pill';
+          tixPill.title = 'Tix Balance';
+          tixPill.setAttribute('aria-label', 'Tix Balance');
+          tixPill.innerHTML =
+            '<img class="rbx-tix-icon" src="/icons/roblox/tix.png" alt="" width="18" height="18" aria-hidden="true" />' +
+            '<span id="rbx-tix-balance">0</span>';
+          if (robuxPill && robuxPill.parentNode === topnavRight) {
+            topnavRight.insertBefore(tixPill, robuxPill);
+          } else {
+            topnavRight.insertBefore(tixPill, topnavRight.firstChild);
+          }
+        }
+      })();
+    </script>
+    {!hideSidebar && <Sidebar activePath={activePath} />}
+    <script is:inline>
+      (function () {
+        var s = window.__RBX_SSR_SESSION__;
+        if (!s || !s.userId) return;
+        document.documentElement.dataset.auth = 'authed';
+        var label = s.displayName || s.username || '';
+        var un = document.getElementById('rbx-nav-username');
+        if (un && label) un.textContent = label;
+        var isGuestSess = Boolean(s.isGuest || (typeof s.userId === 'number' && s.userId < 0));
+        var guestGender = Number(s.guestGender || 0);
+        var guestThumb = guestGender === 1
+          ? '/thumbs/guest-boy.png'
+          : guestGender === 2
+            ? '/thumbs/guest-girl.png'
+            : '/thumbs/guest-classic.png';
+        var avSrc = s.thumbnail || (isGuestSess ? guestThumb : '/thumbs/guest-classic.png');
+        if (!s.thumbnail || s.thumbnail.indexOf('avatar-default.png') !== -1) {
+          if (isGuestSess) {
+            avSrc = guestThumb;
+          } else try {
+            var acctKey = 'rbx-avatar-headshot:' + String(s.accountId || s.userId || s.username || '') + ':';
+            var stores = [localStorage, sessionStorage];
+            for (var siIdx = 0; siIdx < stores.length && avSrc.indexOf('data:image/png;base64,') !== 0; siIdx++) {
+              var st = stores[siIdx];
+              for (var i = 0; i < st.length; i++) {
+                var k = st.key(i);
+                if (k && k.indexOf(acctKey) === 0) {
+                  var val = st.getItem(k);
+                  if (val && val.indexOf('data:image/png;base64,') === 0) {
+                    avSrc = val;
+                    break;
+                  }
+                }
+              }
+            }
+          } catch (_) {}
+        }
+        var navAv = document.getElementById('rbx-nav-avatar');
+        if (navAv) {
+          navAv.textContent = '';
+          var ni = document.createElement('img');
+          ni.src = avSrc;
+          ni.alt = label;
+          ni.onerror = function () {
+            this.onerror = null;
+            this.src = '/thumbs/guest-classic.png';
+          };
+          navAv.appendChild(ni);
+        }
+        var href = '/users/' + encodeURIComponent(String(s.userId)) + '/profile';
+        var spl = document.getElementById('rbx-sidebar-nav-profile');
+        var mpl = document.getElementById('rbx-menu-profile-link');
+        if (spl) spl.setAttribute('href', href);
+        if (mpl) mpl.setAttribute('href', href);
+        var aa = document.getElementById('rbx-auth-actions');
+        var uw = document.getElementById('rbx-user-menu-wrap');
+        if (aa) aa.hidden = true;
+        if (uw) uw.hidden = false;
+      })();
+    </script>
+
+    <main
+      id="container-main"
+      class="rbx-shell-main"
+      tabindex="-1"
+      style={hideSidebar ? 'margin-left:0' : undefined}
+    >
+      <div class="rbx-container">
+        <slot />
+        <RobloxAdSlot slotType={1} placement="leaderboard" />
+        <RobloxFooter />
+      </div>
+    </main>
+
+    {!hideSidebar && <ChatDrawer />}
+    <aside id="rbx-floating-call-bar" class="rbx-floating-call-bar" role="region" aria-label="Active voice call" hidden>
+      <span id="rbx-floating-call-dot" class="rbx-floating-call-dot" aria-hidden="true"></span>
+      <span id="rbx-floating-call-status" class="rbx-floating-call-status" aria-live="polite">Voice Call</span>
+      <span class="rbx-floating-call-actions">
+        <button id="rbx-floating-call-accept" type="button" class="rbx-floating-call-btn rbx-floating-call-accept" hidden>Accept</button>
+        <button id="rbx-floating-call-decline" type="button" class="rbx-floating-call-btn rbx-floating-call-hangup" hidden>Decline</button>
+        <button id="rbx-floating-call-mute" type="button" class="rbx-floating-call-btn" hidden>Mute</button>
+        <button id="rbx-floating-call-hangup" type="button" class="rbx-floating-call-btn rbx-floating-call-hangup" hidden>Hang Up</button>
+      </span>
+    </aside>
+    <div id="rbx-call-audio-sink" hidden aria-hidden="true"></div>
+    <SignInModal />
+    <GuestModal />
+    <DailyRewardModal />
+    <Toast />
+
+    <script>
+      import { initShell } from '../lib/shell';
+      import { fetchAccountMe, initGuestModals } from '../lib/guest';
+      import { initExperimentalBanner } from '../lib/experimental';
+      import { initRobloxAdSlots } from '../lib/ads';
+      import { TixApi, formatCompact } from '../lib/api';
+      import { getVoiceCallManager } from '../lib/roblox-voice';
+      import type { VoiceCallManagerState } from '../lib/roblox-voice';
+      initShell();
+      initGuestModals();
+      initExperimentalBanner();
+      initRobloxAdSlots();
+
+      function applyShellTheme(theme: 'dark' | 'light'): void {
+        const root = document.documentElement;
+        root.dataset.theme = theme;
+        root.style.colorScheme = theme;
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', theme === 'dark' ? '#191b1d' : '#ffffff');
+      }
+
+      function resolveStoredTheme(): 'dark' | 'light' {
+        try {
+          const pref = localStorage.getItem('rbx-theme');
+          if (pref === 'dark' || pref === 'light') return pref;
+        } catch {
+          // ignore storage errors
+        }
+        try {
+          if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            return 'dark';
+          }
+        } catch {
+          // ignore matchMedia errors
+        }
+        return 'light';
+      }
+
+      applyShellTheme(resolveStoredTheme());
+
+      if (window.matchMedia) {
+        const darkMql = window.matchMedia('(prefers-color-scheme: dark)');
+        const onSchemeChange = () => {
+          try {
+            const pref = localStorage.getItem('rbx-theme');
+            if (pref !== 'dark' && pref !== 'light') {
+              applyShellTheme(darkMql.matches ? 'dark' : 'light');
+            }
+          } catch {
+            applyShellTheme(darkMql.matches ? 'dark' : 'light');
+          }
+        };
+        if (typeof darkMql.addEventListener === 'function') {
+          darkMql.addEventListener('change', onSchemeChange);
+        }
+      }
+
+      window.addEventListener('storage', (ev) => {
+        if (ev.key !== 'rbx-theme') return;
+        applyShellTheme(resolveStoredTheme());
+      });
+
+      window.addEventListener('rbx:theme-change', (ev) => {
+        const detail = (ev as CustomEvent<{ theme?: string }>).detail;
+        if (detail?.theme === 'dark' || detail?.theme === 'light') {
+          applyShellTheme(detail.theme);
+        } else {
+          applyShellTheme(resolveStoredTheme());
+        }
+      });
+
+      const globalWin = window as unknown as {
+        rbxToast?: (message: string, tone?: 'info' | 'success' | 'error') => void;
+        rbxOpenAuthModal?: (tab?: 'signin' | 'signup') => void;
+        rbxOpenDailyReward?: () => void;
+        rbxSetTheme?: (theme: 'dark' | 'light' | 'system') => void;
+      };
+
+      globalWin.rbxOpenDailyReward = () => {
+        window.dispatchEvent(new CustomEvent('rbx:open-daily-reward'));
+      };
+      globalWin.rbxSetTheme = (theme) => {
+        try {
+          if (theme === 'system') {
+            localStorage.removeItem('rbx-theme');
+          } else {
+            localStorage.setItem('rbx-theme', theme);
+          }
+        } catch {
+          // ignore storage errors
+        }
+        applyShellTheme(resolveStoredTheme());
+      };
+
+      window.addEventListener('rbx:toast', (ev) => {
+        const detail = (ev as CustomEvent<{ message?: string; tone?: 'info' | 'success' | 'error' }>).detail;
+        if (detail?.message && typeof globalWin.rbxToast === 'function') {
+          globalWin.rbxToast(detail.message, detail.tone || 'info');
+        }
+      });
+
+      window.addEventListener('rbx:open-auth-modal', (ev) => {
+        const detail = (ev as CustomEvent<{ tab?: 'signin' | 'signup' }>).detail;
+        if (typeof globalWin.rbxOpenAuthModal === 'function') {
+          globalWin.rbxOpenAuthModal(detail?.tab === 'signup' ? 'signup' : 'signin');
+        }
+      });
+
+      document.addEventListener('keydown', (ev) => {
+        if (ev.defaultPrevented) return;
+        const target = ev.target as HTMLElement | null;
+        const tag = target?.tagName || '';
+        const isEditable =
+          tag === 'INPUT' ||
+          tag === 'TEXTAREA' ||
+          tag === 'SELECT' ||
+          Boolean(target?.isContentEditable);
+        const isCmdK = (ev.metaKey || ev.ctrlKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === 'k';
+        const isSlash = !ev.metaKey && !ev.ctrlKey && !ev.altKey && ev.key === '/' && !isEditable;
+        if (isCmdK || isSlash) {
+          const searchInput = document.getElementById('rbx-global-search') as HTMLInputElement | null;
+          if (searchInput) {
+            ev.preventDefault();
+            searchInput.focus();
+            searchInput.select();
+          }
+        }
+      });
+
+      const floatingCallBar = document.getElementById('rbx-floating-call-bar');
+      const floatingCallStatus = document.getElementById('rbx-floating-call-status');
+      const floatingCallDot = document.getElementById('rbx-floating-call-dot');
+      const floatingAcceptBtn = document.getElementById('rbx-floating-call-accept') as HTMLButtonElement | null;
+      const floatingDeclineBtn = document.getElementById('rbx-floating-call-decline') as HTMLButtonElement | null;
+      const floatingMuteBtn = document.getElementById('rbx-floating-call-mute') as HTMLButtonElement | null;
+      const floatingHangupBtn = document.getElementById('rbx-floating-call-hangup') as HTMLButtonElement | null;
+
+      const shellCallManager = getVoiceCallManager();
+      shellCallManager.startPolling();
+
+      function renderFloatingCallBar(state: VoiceCallManagerState): void {
+        if (!floatingCallBar) return;
+        const isIncoming = state.phase === 'ringing_in';
+        const isOutgoing = state.phase === 'ringing_out';
+        const isActive = state.phase === 'active';
+        const visible = isIncoming || isOutgoing || isActive;
+        floatingCallBar.hidden = !visible;
+        if (!visible) return;
+
+        floatingCallBar.dataset.phase = state.phase;
+        if (floatingCallDot) {
+          floatingCallDot.dataset.speaking = state.voice.speaking ? 'true' : 'false';
+          floatingCallDot.dataset.ringing = isIncoming || isOutgoing ? 'true' : 'false';
+        }
+        if (floatingCallStatus) {
+          if (isIncoming) {
+            floatingCallStatus.textContent = `Incoming call: ${state.peerLabel}`;
+          } else if (isOutgoing) {
+            floatingCallStatus.textContent = `Calling ${state.peerLabel}...`;
+          } else {
+            const muteSuffix = state.voice.muted ? ' (Muted)' : '';
+            floatingCallStatus.textContent = `In call: ${state.peerLabel}${muteSuffix}`;
+          }
+        }
+        if (floatingAcceptBtn) floatingAcceptBtn.hidden = !isIncoming;
+        if (floatingDeclineBtn) floatingDeclineBtn.hidden = !isIncoming;
+        if (floatingMuteBtn) {
+          floatingMuteBtn.hidden = !isActive;
+          floatingMuteBtn.textContent = state.voice.muted ? 'Unmute' : 'Mute';
+          floatingMuteBtn.dataset.muted = state.voice.muted ? 'true' : 'false';
+        }
+        if (floatingHangupBtn) floatingHangupBtn.hidden = !(isActive || isOutgoing);
+      }
+
+      shellCallManager.subscribe(renderFloatingCallBar);
+      floatingAcceptBtn?.addEventListener('click', () => void shellCallManager.acceptCall());
+      floatingDeclineBtn?.addEventListener('click', () => void shellCallManager.declineCall());
+      floatingMuteBtn?.addEventListener('click', () => void shellCallManager.toggleMuted());
+      floatingHangupBtn?.addEventListener('click', () => void shellCallManager.endCall());
+
+      async function hydrateTixPill(): Promise<void> {
+        const tixEl = document.getElementById('rbx-tix-balance');
+        if (!tixEl) return;
+        try {
+          const me = await fetchAccountMe();
+          if (!me.authenticated || me.isGuest) return;
+          const bal = await TixApi.balance();
+          tixEl.textContent = formatCompact(bal.tixUnits);
+        } catch {
+          // Keep default when signed out or unavailable.
+        }
+      }
+
+      void hydrateTixPill();
+      const tixPillEl = document.getElementById('rbx-tix-pill');
+      tixPillEl?.addEventListener('click', (ev) => {
+        if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || ev.button !== 0) return;
+        if (document.documentElement.dataset.auth !== 'authed') return;
+        ev.preventDefault();
+        window.dispatchEvent(new CustomEvent('rbx:open-daily-reward'));
+      });
+      window.addEventListener('rbx:account-claimed', () => {
+        void hydrateTixPill();
+      });
+      window.addEventListener('rbx:tix-updated', (ev) => {
+        const detail = (ev as CustomEvent<{ tixUnits?: number; robuxUnits?: number }>).detail;
+        if (!detail) return;
+        if (typeof detail.tixUnits === 'number') {
+          const tixEl = document.getElementById('rbx-tix-balance');
+          if (tixEl) tixEl.textContent = formatCompact(detail.tixUnits);
+        }
+        if (typeof detail.robuxUnits === 'number') {
+          const robuxEl = document.getElementById('rbx-robux-balance');
+          if (robuxEl) robuxEl.textContent = formatCompact(detail.robuxUnits);
+        }
+      });
+
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+        });
+      }
+    </script>
+    <style is:global>
+      .rbx-skip-link {
+        position: fixed;
+        top: -100px;
+        left: 12px;
+        z-index: 2000;
+        padding: 8px 14px;
+        border-radius: 8px;
+        border: 2px solid var(--rbx-accent, #335fff);
+        background: var(--rbx-surface-raised, #ffffff);
+        color: var(--rbx-text-primary, #191b1d);
+        font-size: 13px;
+        font-weight: 700;
+        text-decoration: none;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+      }
+
+      .rbx-skip-link:focus,
+      .rbx-skip-link:focus-visible {
+        top: 12px;
+        outline: none;
+      }
+
+      .rbx-shell-main:focus {
+        outline: none;
+      }
+
+      .rbx-tix-pill {
+        color: var(--rbx-text-primary);
+      }
+
+      .rbx-tix-icon {
+        display: block;
+        width: 18px;
+        height: 18px;
+        flex: 0 0 18px;
+      }
+
+      .rbx-chat-header-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .rbx-chat-action-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 22px;
+        padding: 0 8px;
+        border-radius: 999px;
+        border: 1px solid var(--rbx-border);
+        background: var(--rbx-bg);
+        color: var(--rbx-text-primary);
+        font-size: 11px;
+        font-weight: 700;
+        text-decoration: none;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+
+      .rbx-chat-action-btn:hover {
+        border-color: #00b06f;
+        color: #00b06f;
+      }
+
+      .rbx-chat-action-btn[data-active="true"] {
+        background: #00b06f;
+        border-color: #00b06f;
+        color: #ffffff;
+      }
+
+      .rbx-chat-thread-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        font-weight: 700;
+        font-size: 13px;
+        padding-bottom: 6px;
+        border-bottom: 1px solid var(--rbx-border);
+      }
+
+      .rbx-chat-voice-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        padding: 6px 8px;
+        margin: 0;
+        border-bottom: 1px solid var(--rbx-border);
+        background: var(--rbx-bg);
+        font-size: 11px;
+      }
+
+      .rbx-chat-voice-bar[hidden] {
+        display: none;
+      }
+
+      .rbx-chat-voice-status {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-weight: 600;
+      }
+
+      .rbx-floating-call-bar {
+        position: fixed;
+        left: 50%;
+        bottom: 16px;
+        transform: translateX(-50%);
+        z-index: 950;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        max-width: calc(100vw - 24px);
+        padding: 8px 12px;
+        border-radius: 999px;
+        border: 1px solid var(--rbx-border);
+        background: var(--rbx-surface-raised, #ffffff);
+        color: var(--rbx-text-primary);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+        font-size: 13px;
+      }
+
+      .rbx-floating-call-bar[hidden] {
+        display: none !important;
+      }
+
+      .rbx-floating-call-dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        flex: 0 0 9px;
+        background: #00b06f;
+      }
+
+      .rbx-floating-call-dot[data-ringing="true"] {
+        background: #f5a623;
+      }
+
+      .rbx-floating-call-dot[data-speaking="true"] {
+        box-shadow: 0 0 0 3px rgba(0, 176, 111, 0.35);
+      }
+
+      .rbx-floating-call-status {
+        font-weight: 700;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 240px;
+      }
+
+      .rbx-floating-call-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .rbx-floating-call-btn {
+        height: 28px;
+        padding: 0 11px;
+        border-radius: 999px;
+        border: 1px solid var(--rbx-border);
+        background: var(--rbx-bg);
+        color: var(--rbx-text-primary);
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+
+      .rbx-floating-call-btn[hidden] {
+        display: none !important;
+      }
+
+      .rbx-floating-call-btn[data-muted="true"] {
+        background: #494d5a;
+        border-color: #494d5a;
+        color: #ffffff;
+      }
+
+      .rbx-floating-call-accept {
+        background: #00b06f;
+        border-color: #00b06f;
+        color: #ffffff;
+      }
+
+      .rbx-floating-call-hangup {
+        background: #d32f2f;
+        border-color: #d32f2f;
+        color: #ffffff;
+      }
+
+      :root[data-theme='dark'] .rbx-floating-call-bar {
+        background: var(--rbx-surface-raised, #2b2d30);
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      }
+
+      :root[data-theme='dark'] .rbx-skip-link {
+        background: var(--rbx-surface-raised, #2b2d30);
+        color: var(--rbx-text-primary, #f7f7f8);
+        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+      }
+
+      .rbx-chat-action-btn:focus-visible,
+      .rbx-floating-call-btn:focus-visible,
+      .rbx-tix-pill:focus-visible {
+        outline: 2px solid var(--rbx-accent, #335fff);
+        outline-offset: 2px;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .rbx-skip-link,
+        .rbx-floating-call-bar,
+        .rbx-floating-call-dot,
+        .rbx-floating-call-btn,
+        .rbx-chat-action-btn {
+          transition: none !important;
+          animation: none !important;
+        }
+      }
+    </style>
+  </body>
+</html>

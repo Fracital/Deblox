@@ -1,0 +1,516 @@
+/* Roblox Studio 0.751 Foundation Ribbon Stylesheet
+ * Reuses --st-* theme variables from studio-ui-shell.css with self-contained fallbacks.
+ * Defaults to Foundation Dark; Light theme applies via html[data-studio-theme="light"].
+ */
+
+.sr-root {
+  --sr-font: var(--st-font, 'Builder Sans', 'BuilderSans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
+  --sr-tabstrip-bg: var(--st-surface-200, #202227);
+  --sr-ribbon-bg: var(--st-surface-100, #191A1F);
+  --sr-ribbon-border: var(--st-divider-soft, rgba(255, 255, 255, 0.12));
+  --sr-file-bg: var(--st-surface-200, #202227);
+  --sr-file-hover: var(--st-hover-overlay, rgba(187, 194, 209, 0.08));
+  --sr-file-fg: var(--st-text-standard, #F7F7F8);
+  --sr-tab-active-bg: var(--st-active-pill, #2E2E38);
+  --sr-tab-active-fg: var(--st-text-emphasis, #F7F7F8);
+  --sr-tab-inactive-bg: transparent;
+  --sr-tab-inactive-fg: var(--st-text-secondary, #BCBEC8);
+  --sr-tab-hover-bg: var(--st-hover-overlay, rgba(187, 194, 209, 0.08));
+  --sr-fg: var(--st-text-standard, #F7F7F8);
+  --sr-muted: var(--st-text-secondary, #BCBEC8);
+  --sr-btn-hover: var(--st-hover-overlay, rgba(187, 194, 209, 0.08));
+  --sr-btn-active-bg: var(--st-active-pill, #2E2E38);
+  --sr-btn-active-border: var(--st-input-focus, #3C64FA);
+  --sr-btn-active-fg: var(--st-text-emphasis, #F7F7F8);
+  --sr-group-label-fg: var(--st-text-secondary, #BCBEC8);
+  --sr-group-sep: var(--st-divider-soft, rgba(255, 255, 255, 0.12));
+  --sr-badge-bg: rgba(187, 194, 209, 0.08);
+  --sr-badge-border: rgba(255, 255, 255, 0.12);
+  --sr-play-dot: #1DB16A;
+  --sr-pause-dot: #F2BA2A;
+
+  color-scheme: dark;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--sr-font);
+  font-size: 12px;
+  line-height: 1.25;
+  color: var(--sr-fg);
+  background: var(--sr-ribbon-bg);
+  user-select: none;
+  box-sizing: border-box;
+}
+
+.sr-root *,
+.sr-root *::before,
+.sr-root *::after {
+  box-sizing: border-box;
+}
+
+html[data-studio-theme="light"] .sr-root {
+  --sr-tabstrip-bg: var(--st-surface-200, #FFFFFF);
+  --sr-ribbon-bg: var(--st-surface-100, #FFFFFF);
+  --sr-ribbon-border: var(--st-divider-soft, rgba(0, 0, 0, 0.12));
+  --sr-file-bg: var(--st-surface-200, #FFFFFF);
+  --sr-file-hover: var(--st-hover-overlay, rgba(0, 0, 0, 0.05));
+  --sr-file-fg: var(--st-text-standard, #121215);
+  --sr-tab-active-bg: var(--st-surface-300, #EEEFF1);
+  --sr-tab-active-fg: var(--st-text-emphasis, #202227);
+  --sr-tab-inactive-bg: transparent;
+  --sr-tab-inactive-fg: var(--st-text-secondary, #696A6D);
+  --sr-tab-hover-bg: var(--st-hover-overlay, rgba(0, 0, 0, 0.05));
+  --sr-fg: var(--st-text-standard, #121215);
+  --sr-muted: var(--st-text-muted, #696A6D);
+  --sr-btn-hover: var(--st-hover-overlay, rgba(0, 0, 0, 0.05));
+  --sr-btn-active-bg: var(--st-selected-table, #D0DAFE);
+  --sr-btn-active-border: var(--st-input-focus, #3C64FA);
+  --sr-btn-active-fg: var(--st-text-emphasis, #202227);
+  --sr-group-label-fg: var(--st-text-muted, #696A6D);
+  --sr-group-sep: var(--st-divider-soft, rgba(0, 0, 0, 0.12));
+  --sr-badge-bg: rgba(0, 0, 0, 0.05);
+  --sr-badge-border: rgba(0, 0, 0, 0.12);
+  --sr-play-dot: #01854B;
+  --sr-pause-dot: #AE800B;
+  color-scheme: light;
+}
+
+/* ============================================================
+ * Top Strip (26px) - FILE + QAB + Tabs + Live State Indicators
+ * ============================================================ */
+.sr-topbar {
+  flex: 0 0 26px;
+  height: 26px;
+  display: flex;
+  align-items: flex-end;
+  background: var(--sr-tabstrip-bg);
+  border-bottom: 1px solid var(--sr-ribbon-border);
+  position: relative;
+  z-index: 4;
+}
+
+.sr-file-btn {
+  flex: 0 0 56px;
+  width: 56px;
+  height: 25px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: var(--sr-file-bg);
+  color: var(--sr-file-fg);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sr-file-btn:hover {
+  background: var(--sr-file-hover);
+}
+
+.sr-qab {
+  display: flex;
+  align-items: center;
+  height: 25px;
+  padding: 0 5px;
+  gap: 2px;
+  border-right: 1px solid var(--sr-ribbon-border);
+  margin-right: 4px;
+}
+
+.sr-qab-btn {
+  width: 22px;
+  height: 22px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--sr-fg);
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.sr-qab-btn:hover:not(:disabled) {
+  background: var(--sr-btn-hover);
+  border-color: var(--sr-ribbon-border);
+}
+
+.sr-qab-btn.is-active {
+  background: var(--sr-btn-active-bg);
+  border-color: var(--sr-btn-active-border);
+}
+
+.sr-qab-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+  pointer-events: none;
+}
+
+.sr-qab-btn img {
+  width: 16px;
+  height: 16px;
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.sr-tabs {
+  display: flex;
+  align-items: flex-end;
+  height: 25px;
+  gap: 1px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.sr-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.sr-tab {
+  appearance: none;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  background: var(--sr-tab-inactive-bg);
+  color: var(--sr-tab-inactive-fg);
+  height: 25px;
+  padding: 0 12px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.015em;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sr-tab:hover {
+  background: var(--sr-tab-hover-bg);
+}
+
+.sr-tab[aria-selected="true"] {
+  background: var(--sr-tab-active-bg);
+  color: var(--sr-tab-active-fg);
+  border-color: var(--sr-ribbon-border);
+  margin-bottom: -1px;
+  height: 26px;
+  z-index: 2;
+}
+
+.sr-topbar-spacer {
+  flex: 1 1 auto;
+  min-width: 8px;
+}
+
+.sr-status-strip {
+  display: flex;
+  align-items: center;
+  height: 25px;
+  gap: 6px;
+  padding: 0 8px 0 4px;
+  flex: 0 0 auto;
+}
+
+.sr-pill {
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--sr-badge-border);
+  border-radius: 2px;
+  background: var(--sr-badge-bg);
+  color: var(--sr-muted);
+  font-size: 10.5px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.sr-pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--sr-muted);
+  flex: 0 0 6px;
+}
+
+.sr-pill.is-playing {
+  color: var(--sr-fg);
+  border-color: var(--sr-play-dot);
+}
+
+.sr-pill.is-playing .sr-pill-dot {
+  background: var(--sr-play-dot);
+}
+
+.sr-pill.is-paused {
+  color: var(--sr-fg);
+  border-color: var(--sr-pause-dot);
+}
+
+.sr-pill.is-paused .sr-pill-dot {
+  background: var(--sr-pause-dot);
+}
+
+.sr-theme-btn {
+  height: 20px;
+  padding: 0 7px;
+  border: 1px solid var(--sr-badge-border);
+  border-radius: 2px;
+  background: var(--sr-ribbon-bg);
+  color: var(--sr-fg);
+  font-family: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.sr-theme-btn:hover {
+  background: var(--sr-btn-hover);
+  border-color: var(--sr-btn-active-border);
+}
+
+/* ============================================================
+ * Ribbon Body (94px; total 120px with 26px topbar)
+ * 3 stacked small rows at 22px each = 66px + group caption = 94px
+ * ============================================================ */
+.sr-body {
+  flex: 0 0 94px;
+  height: 94px;
+  background: var(--sr-ribbon-bg);
+  border-bottom: 1px solid var(--sr-ribbon-border);
+  display: flex;
+  align-items: stretch;
+  padding: 2px 4px 2px;
+  gap: 3px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+
+.sr-group {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 0 4px 0 3px;
+  border-right: 1px solid var(--sr-group-sep);
+  flex: 0 0 auto;
+  min-height: 0;
+}
+
+.sr-group:last-child {
+  border-right: 0;
+}
+
+.sr-group-btns {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.sr-group-label {
+  font-size: 10.5px;
+  line-height: 13px;
+  color: var(--sr-group-label-fg);
+  text-align: center;
+  padding: 1px 2px 0;
+  white-space: nowrap;
+}
+
+/* Large ribbon button (28px icon + 2-line label) */
+.sr-btn-large {
+  min-width: 44px;
+  max-width: 82px;
+  height: 68px;
+  padding: 3px 6px 2px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--sr-fg);
+  font-family: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 10.5px;
+  line-height: 1.1;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: break-word;
+  text-align: center;
+}
+
+.sr-btn-large span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.1;
+  max-height: 2.25em;
+}
+
+.sr-btn-large img {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+/* 3-row stacked small button column (22px row height) */
+.sr-small-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 1px;
+  padding: 0 1px;
+}
+
+.sr-btn-small {
+  height: 22px;
+  padding: 0 6px 0 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--sr-fg);
+  font-family: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  font-size: 10.5px;
+  line-height: 1;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.sr-btn-small img {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.sr-btn-large:hover:not(:disabled),
+.sr-btn-small:hover:not(:disabled) {
+  background: var(--sr-btn-hover);
+  border-color: var(--sr-ribbon-border);
+}
+
+.sr-btn-large.is-active,
+.sr-btn-small.is-active {
+  background: var(--sr-btn-active-bg);
+  border-color: var(--sr-btn-active-border);
+  color: var(--sr-btn-active-fg);
+}
+
+.sr-btn-large:disabled,
+.sr-btn-small:disabled {
+  opacity: 0.35;
+  cursor: default;
+  pointer-events: none;
+}
+
+.sr-btn-large:focus-visible,
+.sr-btn-small:focus-visible,
+.sr-tab:focus-visible,
+.sr-qab-btn:focus-visible,
+.sr-file-btn:focus-visible,
+.sr-theme-btn:focus-visible {
+  outline: 1px solid var(--sr-btn-active-border);
+  outline-offset: -1px;
+}
+
+/* ClassImages.PNG 16x16 sprite glyph fallback */
+.sr-sprite-16 {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  display: inline-block;
+  background-image: url('/studio-icons/ClassImages.PNG');
+  background-repeat: no-repeat;
+  image-rendering: auto;
+  pointer-events: none;
+}
+
+html[data-studio-theme="dark"] .sr-sprite-16 {
+  background-image: url('/studio-icons/ClassImages_dark.PNG');
+}
+
+.sr-btn-large .sr-sprite-16 {
+  transform: scale(1.5);
+  margin: 6px;
+}
+
+/* 0.751 Next Gen Ribbon standalone compatibility helpers */
+.sr-root.is-nextgen .sr-body {
+  flex: 0 0 74px;
+  height: 74px;
+  padding: 4px 8px;
+  align-items: center;
+  gap: 4px;
+}
+
+.sr-root.is-nextgen[data-ribbon-density="compact"] .sr-body {
+  flex: 0 0 58px;
+  height: 58px;
+}
+
+.sr-root.is-nextgen[data-ribbon-labels="hidden"] .sr-body {
+  flex: 0 0 40px;
+  height: 40px;
+}
+
+.sr-root.is-nextgen[data-ribbon-labels="hidden"] .sr-btn-large span,
+.sr-root.is-nextgen[data-ribbon-labels="hidden"] .sr-btn-small span {
+  display: none;
+}
+
+.sr-root.is-nextgen[data-ribbon-collapsed="true"] .sr-body {
+  flex: 0 0 0px;
+  height: 0;
+  padding: 0;
+  border-bottom: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.sr-root.is-nextgen .sr-group-label {
+  display: none;
+}
+
+.sr-root.is-nextgen .sr-tab {
+  height: 24px;
+  border: 0;
+  border-radius: 24px;
+  text-transform: none;
+  letter-spacing: 0;
+  padding: 0 12px;
+}
+
+.sr-root.is-nextgen .sr-tab[aria-selected="true"] {
+  border: 0;
+  margin-bottom: 0;
+  height: 24px;
+  font-weight: 600;
+}

@@ -1,0 +1,1411 @@
+---
+import Shell from '../layouts/Shell.astro';
+---
+<Shell title="Home" activePath="/home">
+  <div class="rbx-home-page">
+    <header class="rbx-home-header">
+      <h1 class="rbx-home-heading">Home</h1>
+    </header>
+
+    <section class="rbx-home-section">
+      <div class="rbx-home-section-head">
+        <h2 class="rbx-home-section-title">Connections (<span id="home-friends-count">0</span>)</h2>
+        <a href="/users/friends" class="rbx-home-see-all">See All</a>
+      </div>
+      <div id="home-friends-strip" class="rbx-home-friends-rail">
+        <a href="/users/friends" class="rbx-home-friend-tile" aria-label="Add Connections">
+          <span class="rbx-home-friend-avatar rbx-home-friend-add" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </span>
+          <span class="rbx-home-friend-name">Add Connections</span>
+        </a>
+      </div>
+    </section>
+
+    <section class="rbx-home-section">
+      <div class="rbx-home-section-head">
+        <h2 class="rbx-home-section-title">Continue</h2>
+        <a href="/charts?tab=trending" class="rbx-home-see-all">See All</a>
+      </div>
+      <div id="home-continue-grid" class="rbx-home-track">
+        {Array.from({ length: 8 }).map(() => (
+          <div class="rbx-home-skeleton-card" aria-hidden="true">
+            <div class="rbx-home-skeleton-thumb"></div>
+            <div class="rbx-home-skeleton-line"></div>
+            <div class="rbx-home-skeleton-line rbx-home-skeleton-line--short"></div>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="rbx-home-section">
+      <div class="rbx-home-section-head">
+        <h2 class="rbx-home-section-title">Recommended For You</h2>
+        <a href="/charts?tab=trending" class="rbx-home-see-all">See All</a>
+      </div>
+      <div id="home-recommended-grid" class="rbx-home-track">
+        {Array.from({ length: 8 }).map(() => (
+          <div class="rbx-home-skeleton-card" aria-hidden="true">
+            <div class="rbx-home-skeleton-thumb"></div>
+            <div class="rbx-home-skeleton-line"></div>
+            <div class="rbx-home-skeleton-line rbx-home-skeleton-line--short"></div>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="rbx-home-section">
+      <div class="rbx-home-section-head">
+        <h2 class="rbx-home-section-title">Top Playing Now</h2>
+        <a href="/charts?tab=most_playing" class="rbx-home-see-all">See All</a>
+      </div>
+      <div id="home-playing-grid" class="rbx-home-track">
+        {Array.from({ length: 8 }).map(() => (
+          <div class="rbx-home-skeleton-card" aria-hidden="true">
+            <div class="rbx-home-skeleton-thumb"></div>
+            <div class="rbx-home-skeleton-line"></div>
+            <div class="rbx-home-skeleton-line rbx-home-skeleton-line--short"></div>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="rbx-home-section">
+      <div class="rbx-home-section-head">
+        <h2 class="rbx-home-section-title">Top Rated</h2>
+        <a href="/charts?tab=top_rated" class="rbx-home-see-all">See All</a>
+      </div>
+      <div id="home-rated-grid" class="rbx-home-track">
+        {Array.from({ length: 8 }).map(() => (
+          <div class="rbx-home-skeleton-card" aria-hidden="true">
+            <div class="rbx-home-skeleton-thumb"></div>
+            <div class="rbx-home-skeleton-line"></div>
+            <div class="rbx-home-skeleton-line rbx-home-skeleton-line--short"></div>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="rbx-home-section">
+      <div class="rbx-home-section-head">
+        <h2 class="rbx-home-section-title">Classic 2006-2014</h2>
+        <a id="home-classic-see-all" href="/charts?era=2006-2010" class="rbx-home-see-all">See All</a>
+      </div>
+      <div id="home-classic-bar" class="rbx-era-bar" role="group" aria-label="Filter classic experiences by era">
+        <button type="button" class="rbx-era-pill" data-classic-era="classic" aria-pressed="true">All 2006-2014</button>
+        <button type="button" class="rbx-era-pill" data-classic-era="2006-2010" aria-pressed="false">2006-2010</button>
+        <button type="button" class="rbx-era-pill" data-classic-era="2011-2014" aria-pressed="false">2011-2014</button>
+      </div>
+      <div id="home-classic-grid" class="rbx-home-track">
+        {Array.from({ length: 8 }).map(() => (
+          <div class="rbx-home-skeleton-card" aria-hidden="true">
+            <div class="rbx-home-skeleton-thumb"></div>
+            <div class="rbx-home-skeleton-line"></div>
+            <div class="rbx-home-skeleton-line rbx-home-skeleton-line--short"></div>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="rbx-home-section">
+      <div class="rbx-home-section-head">
+        <h2 class="rbx-home-section-title">Up-and-Coming</h2>
+        <a href="/charts?tab=up_and_coming" class="rbx-home-see-all">See All</a>
+      </div>
+      <div id="home-upcoming-grid" class="rbx-home-track">
+        {Array.from({ length: 8 }).map(() => (
+          <div class="rbx-home-skeleton-card" aria-hidden="true">
+            <div class="rbx-home-skeleton-thumb"></div>
+            <div class="rbx-home-skeleton-line"></div>
+            <div class="rbx-home-skeleton-line rbx-home-skeleton-line--short"></div>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section class="rbx-home-section">
+      <div class="rbx-home-section-head">
+        <h2 class="rbx-home-section-title">All Playable Experiences (<span id="home-all-count">0</span>)</h2>
+        <a href="/charts?tab=trending" class="rbx-home-see-all">See All</a>
+      </div>
+      <div id="home-all-grid" class="rbx-item-grid" style="margin-bottom:20px">
+        <div style="grid-column:1/-1;color:var(--rbx-text-muted)">Loading playable experiences...</div>
+      </div>
+    </section>
+  </div>
+
+  <style is:global>
+    .rbx-home-page {
+      width: 100%;
+      padding-top: 4px;
+    }
+
+    .rbx-home-header {
+      margin-bottom: 18px;
+    }
+
+    .rbx-home-heading {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 800;
+      line-height: 1.2;
+      color: var(--rbx-text-primary, #202227);
+      letter-spacing: -0.015em;
+    }
+
+    .rbx-home-section {
+      min-width: 0;
+      margin-bottom: 24px;
+    }
+
+    .rbx-home-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .rbx-home-section-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.3;
+      color: var(--rbx-text-primary, #202227);
+    }
+
+    .rbx-home-see-all {
+      font-size: 15px;
+      font-weight: 500;
+      line-height: 1;
+      color: var(--rbx-text-primary, #202227);
+      text-decoration: none;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .rbx-home-see-all:hover {
+      text-decoration: underline;
+    }
+
+    .rbx-home-friends-rail {
+      display: flex;
+      flex-direction: row;
+      align-items: flex-start;
+      gap: 16px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      padding: 2px 0 4px;
+    }
+
+    .rbx-home-friends-rail::-webkit-scrollbar {
+      display: none;
+    }
+
+    .rbx-home-friend-tile {
+      position: relative;
+      flex: 0 0 92px;
+      width: 92px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      color: var(--rbx-text-primary, #202227);
+      text-decoration: none;
+      text-align: center;
+    }
+
+    .rbx-home-friend-tile:hover .rbx-home-friend-name {
+      text-decoration: underline;
+    }
+
+    .rbx-home-friend-avatar {
+      position: relative;
+      width: 88px;
+      height: 88px;
+      border-radius: 50%;
+      background: var(--rbx-surface, #e8eaed);
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--rbx-text-secondary, #393b3d);
+      overflow: hidden;
+      flex-shrink: 0;
+      border: 2px solid transparent;
+    }
+
+    .rbx-home-friend-avatar[data-ingame="true"] {
+      border-color: #00b06f;
+    }
+
+    .rbx-home-friend-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .rbx-home-friend-avatar-fallback {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--rbx-text-secondary, #393b3d);
+    }
+
+    .rbx-home-friend-add {
+      background: var(--rbx-surface, #e8eaed);
+      color: var(--rbx-text-primary, #202227);
+      transition: background-color 120ms ease;
+    }
+
+    .rbx-home-friend-tile:hover .rbx-home-friend-add {
+      background: var(--rbx-border, #d4d7dd);
+    }
+
+    .rbx-home-friend-name {
+      width: 100%;
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.25;
+      color: var(--rbx-text-primary, #202227);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .rbx-home-friend-status {
+      width: 100%;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.2;
+      color: #008a57;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .rbx-home-friend-join {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: #00b06f;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.3;
+      text-decoration: none;
+      transition: background-color 120ms ease;
+    }
+
+    .rbx-home-friend-join:hover {
+      background: #00985f;
+      text-decoration: none;
+    }
+
+    .rbx-home-rail-wrap {
+      position: relative;
+    }
+
+    .rbx-home-rail-btn {
+      position: absolute;
+      top: 55px;
+      z-index: 4;
+      width: 34px;
+      height: 44px;
+      border: 1px solid var(--rbx-border, rgba(0, 0, 0, 0.14));
+      border-radius: 8px;
+      background: var(--rbx-bg, rgba(255, 255, 255, 0.94));
+      color: var(--rbx-text-primary, #202227);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+      opacity: 0;
+      transition: opacity 120ms ease, background-color 120ms ease;
+    }
+
+    .rbx-home-rail-wrap:hover .rbx-home-rail-btn,
+    .rbx-home-rail-btn:focus-visible {
+      opacity: 1;
+    }
+
+    .rbx-home-rail-btn:hover {
+      background: var(--rbx-surface, #ffffff);
+    }
+
+    .rbx-home-rail-btn--prev {
+      left: 4px;
+    }
+
+    .rbx-home-rail-btn--next {
+      right: 4px;
+    }
+
+    .rbx-home-rail-btn[hidden] {
+      display: none;
+    }
+
+    .rbx-home-track {
+      display: flex;
+      flex-direction: row;
+      gap: 12px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scroll-behavior: smooth;
+      scrollbar-width: none;
+      padding: 0 0 6px;
+      width: 100%;
+    }
+
+    .rbx-home-track::-webkit-scrollbar {
+      display: none;
+    }
+
+    .rbx-home-card {
+      position: relative;
+      flex: 0 0 150px;
+      width: 150px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      color: inherit;
+      text-decoration: none;
+      min-width: 0;
+    }
+
+    .rbx-home-card-link {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      color: inherit;
+      text-decoration: none;
+      min-width: 0;
+    }
+
+    .rbx-home-card:hover .rbx-home-thumb {
+      opacity: 0.9;
+    }
+
+    .rbx-home-thumb-box {
+      position: relative;
+      width: 150px;
+      height: 150px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--rbx-surface, #e8eaed);
+      flex-shrink: 0;
+    }
+
+    .rbx-home-thumb {
+      display: block;
+      width: 150px;
+      height: 150px;
+      object-fit: cover;
+      transition: opacity 150ms ease;
+    }
+
+    .rbx-home-thumb-fallback {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 150px;
+      height: 150px;
+      color: #ffffff;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      user-select: none;
+    }
+
+    .rbx-home-live-badge {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(0, 176, 111, 0.92);
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      line-height: 1.2;
+      pointer-events: none;
+    }
+
+    .rbx-home-quick-play {
+      position: absolute;
+      right: 8px;
+      bottom: 8px;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: #00b06f;
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      text-decoration: none;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 130ms ease, transform 130ms ease, background-color 120ms ease;
+    }
+
+    .rbx-home-card:hover .rbx-home-quick-play,
+    .rbx-home-card:focus-within .rbx-home-quick-play,
+    .rbx-home-quick-play:focus-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .rbx-home-quick-play:hover {
+      background: #00985f;
+    }
+
+    .rbx-home-card-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.28;
+      color: var(--rbx-text-primary, #202227);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+      min-height: 38.4px;
+    }
+
+    .rbx-home-card-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 16px;
+      color: var(--rbx-text-muted, #606162);
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .rbx-home-metric {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .rbx-home-skeleton-card {
+      flex: 0 0 150px;
+      width: 150px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .rbx-home-skeleton-thumb {
+      width: 150px;
+      height: 150px;
+      border-radius: 8px;
+      background: linear-gradient(
+        90deg,
+        var(--rbx-surface, #e8eaed) 0%,
+        var(--rbx-bg-elevated, #f1f2f4) 50%,
+        var(--rbx-surface, #e8eaed) 100%
+      );
+      background-size: 200% 100%;
+      animation: rbx-home-shimmer 1.2s ease-in-out infinite;
+    }
+
+    .rbx-home-skeleton-line {
+      height: 14px;
+      width: 100%;
+      border-radius: 4px;
+      background: var(--rbx-surface, #e8eaed);
+    }
+
+    .rbx-home-skeleton-line--short {
+      width: 65%;
+      height: 12px;
+    }
+
+    @keyframes rbx-home-shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+  </style>
+
+  <script>
+    import { CatalogApi, RccApi, SocialApi, TrendingApi, Wave3Api, escapeHtml, formatCompact, votePercent } from '../lib/api';
+    import type { CatalogEntry, FriendEntry, RccPlaceEntry, RccRoom, TrendingEntry } from '../lib/api';
+    import {
+      fetchOmniBundle,
+      getCachedOmniBundle,
+      getOmniSortGames,
+    } from '../lib/omni_bundle';
+    import type { OmniBundleResponse, OmniGameMeta } from '../lib/omni_bundle';
+    import { isSafeSameOriginImg } from '../lib/render';
+    import { renderOfficialSpriteImg } from '../components/officialAssets';
+
+    interface HomeShelf {
+      topicId?: string;
+      topic?: string;
+      title?: string;
+      sort?: string;
+      entries?: CatalogEntry[];
+    }
+
+    interface ExpCardData {
+      idKey: string;
+      href: string;
+      title: string;
+      creator: string;
+      placeFile?: string;
+      iconUrl: string;
+      thumbUrl: string;
+      ratingPct: number | null;
+      playing: number;
+      visits: number;
+      localVisits: number;
+      localUpvotes: number;
+      localDownvotes: number;
+      localFavorites: number;
+      localFollowers: number;
+    }
+
+    const THUMB_UP_SVG = renderOfficialSpriteImg('votes-up', 13, { filter: 'brightness(0.45)' });
+    const USERS_SVG = renderOfficialSpriteImg('votes-playing', 13, { filter: 'brightness(0.45)' });
+
+    const trendingByPlaceId = new Map<number, TrendingEntry>();
+    const localStatsByPlaceId = new Map<number, CatalogEntry>();
+    const livePlayersByPlace = new Map<string, number>();
+    let lastOmniBundle: OmniBundleResponse | null = null;
+    let classic2006: ExpCardData[] = [];
+    let classic2011: ExpCardData[] = [];
+    let allPlayableCache: ExpCardData[] = [];
+
+    const livePlaceKeys = new Set<string>();
+
+    function normalizePlaceKey(raw?: string | null): string {
+      return (raw || '')
+        .replace(/\.rbxlx?$/i, '')
+        .toLowerCase()
+        .replace(/[_\-]+/g, ' ')
+        .replace(/[^a-z0-9\s]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    const VERIFIED_PLAYABLE_KEYS = new Set([
+      'base wars',
+      'baseplate',
+      'building with friends',
+      'catalog heaven',
+      'chaos canyon',
+      'copper factory tycoon',
+      'crossroads',
+      'destruction derby',
+      'destruction derby original xml',
+      'doomspire brickbattle',
+      'flood escape',
+      'glass houses',
+      'happy home in robloxia',
+      'haunted mansion',
+      'hide and seek',
+      'hide and seek lance7',
+      'lumber tycoon',
+      'natural disaster survival',
+      'paintball classic',
+      'pinball wizards',
+      'pirate army hq',
+      'prison life',
+      'rocket arena',
+      'rocket fight advanced',
+      'roblox city',
+      'speed run 4',
+      'survive the disasters',
+      'sword fights on the heights iv',
+      'work at a pizza place',
+    ]);
+
+    function isPlayableCard(card: ExpCardData): boolean {
+      const pk = normalizePlaceKey(card.placeFile || '');
+      const tk = normalizePlaceKey(card.title || '');
+      if (pk !== '' && pk !== 'baseplate') {
+        if (livePlaceKeys.size > 0 && livePlaceKeys.has(pk)) return true;
+        if (VERIFIED_PLAYABLE_KEYS.has(pk)) return true;
+      }
+      if (tk !== '') {
+        if (livePlaceKeys.size > 0 && livePlaceKeys.has(tk)) return true;
+        if (VERIFIED_PLAYABLE_KEYS.has(tk)) return true;
+      }
+      return false;
+    }
+
+    function absorbLivePlaces(places: Array<string | RccPlaceEntry>): void {
+      for (const p of places) {
+        if (typeof p === 'string') {
+          const k = normalizePlaceKey(p);
+          if (k) livePlaceKeys.add(k);
+          continue;
+        }
+        const fileKey = normalizePlaceKey(p.file || p.name || '');
+        if (fileKey) livePlaceKeys.add(fileKey);
+        const stem = normalizePlaceKey((p.name || '').replace(/\.rbxlx?$/i, ''));
+        if (stem) livePlaceKeys.add(stem);
+        const nameKey = normalizePlaceKey((p.name || '').replace(/\.rbxlx?$/i, '').replace(/[_\-]+/g, ' '));
+        if (nameKey) livePlaceKeys.add(nameKey);
+      }
+    }
+
+    function applyLiveStats(card: ExpCardData): ExpCardData {
+      const pid = Number(card.idKey);
+      const local = Number.isFinite(pid) ? localStatsByPlaceId.get(pid) : undefined;
+      const localVisits = local?.localVisits ?? card.localVisits ?? 0;
+      const localUpvotes = local?.localUpvotes ?? card.localUpvotes ?? 0;
+      const localDownvotes = local?.localDownvotes ?? card.localDownvotes ?? 0;
+      const localFavorites = local?.localFavorites ?? card.localFavorites ?? 0;
+      const localFollowers = local?.localFollowers ?? card.localFollowers ?? 0;
+
+      const placeKey = normalizePlaceKey(local?.placeFile || card.placeFile || '');
+      const titleKey = normalizePlaceKey(card.title);
+      const liveFromRooms = Math.max(
+        placeKey ? livePlayersByPlace.get(placeKey) || 0 : 0,
+        titleKey ? livePlayersByPlace.get(titleKey) || 0 : 0,
+      );
+
+      const hasLocalVotes = localUpvotes + localDownvotes > 0;
+      return {
+        ...card,
+        placeFile: local?.placeFile || card.placeFile,
+        iconUrl: card.iconUrl || pickLocalUrl(local?.thumbnail),
+        thumbUrl: card.thumbUrl || pickLocalUrl(local?.thumbnail),
+        ratingPct: hasLocalVotes ? votePercent(localUpvotes, localDownvotes) : null,
+        playing: liveFromRooms > 0 ? liveFromRooms : 0,
+        visits: localVisits > 0 ? localVisits : 0,
+        localVisits,
+        localUpvotes,
+        localDownvotes,
+        localFavorites,
+        localFollowers,
+      };
+    }
+
+    function localWeight(card: ExpCardData): number {
+      return (
+        (isPlayableCard(card) ? 1000000 : 0) +
+        card.playing * 10000 +
+        card.localVisits * 1000 +
+        card.localUpvotes * 2500 -
+        card.localDownvotes * 1000 +
+        card.localFavorites * 2000 +
+        card.localFollowers * 1500
+      );
+    }
+
+    function sortByLocalWeight(cards: ExpCardData[]): ExpCardData[] {
+      return cards
+        .map((card, idx) => ({ card: applyLiveStats(card), idx }))
+        .sort((a, b) => {
+          const wa = localWeight(a.card);
+          const wb = localWeight(b.card);
+          if (wb !== wa) return wb - wa;
+          return a.idx - b.idx;
+        })
+        .map((x) => x.card);
+    }
+
+    function pickLocalUrl(...urls: Array<string | null | undefined>): string {
+      for (const u of urls) {
+        if (isSafeSameOriginImg(u)) return u!;
+      }
+      return '';
+    }
+
+    function fromOmniGame(g: OmniGameMeta): ExpCardData {
+      const iconUrl = pickLocalUrl(g.iconUrl, g.thumbnailUrl);
+      const thumbUrl = pickLocalUrl(g.thumbnailUrl, g.iconUrl);
+      return applyLiveStats({
+        idKey: String(g.placeId),
+        href: `/games/${encodeURIComponent(String(g.placeId))}`,
+        title: g.name || `Place ${g.placeId}`,
+        creator: g.creator || 'ROBLOX',
+        iconUrl,
+        thumbUrl,
+        ratingPct: null,
+        playing: 0,
+        visits: 0,
+        localVisits: 0,
+        localUpvotes: 0,
+        localDownvotes: 0,
+        localFavorites: 0,
+        localFollowers: 0,
+      });
+    }
+
+    function fromTrending(entry: TrendingEntry): ExpCardData {
+      const iconUrl = pickLocalUrl(entry.iconUrl, entry.thumbnailUrl);
+      const thumbUrl = pickLocalUrl(entry.thumbnailUrl, entry.iconUrl);
+      return applyLiveStats({
+        idKey: String(entry.placeId),
+        href: `/games/${encodeURIComponent(String(entry.placeId))}`,
+        title: entry.title || `Place ${entry.placeId}`,
+        creator: entry.creator || 'ROBLOX',
+        iconUrl,
+        thumbUrl,
+        ratingPct: null,
+        playing: 0,
+        visits: 0,
+        localVisits: 0,
+        localUpvotes: 0,
+        localDownvotes: 0,
+        localFavorites: 0,
+        localFollowers: 0,
+      });
+    }
+
+    function fromCatalog(entry: CatalogEntry): ExpCardData {
+      const tr = trendingByPlaceId.get(entry.placeId);
+      const iconUrl = pickLocalUrl(tr?.iconUrl, entry.thumbnail, tr?.thumbnailUrl);
+      const thumbUrl = pickLocalUrl(tr?.thumbnailUrl, entry.thumbnail, tr?.iconUrl);
+      const localVisits = entry.localVisits ?? 0;
+      const localUpvotes = entry.localUpvotes ?? 0;
+      const localDownvotes = entry.localDownvotes ?? 0;
+      const localFavorites = entry.localFavorites ?? 0;
+      const localFollowers = entry.localFollowers ?? 0;
+      return applyLiveStats({
+        idKey: String(entry.placeId),
+        href: `/games/${encodeURIComponent(String(entry.placeId))}`,
+        title: entry.title || tr?.title || `Place ${entry.placeId}`,
+        creator: entry.author?.username || tr?.creator || 'Creator',
+        placeFile: entry.placeFile,
+        iconUrl,
+        thumbUrl,
+        ratingPct: localUpvotes + localDownvotes > 0 ? votePercent(localUpvotes, localDownvotes) : null,
+        playing: 0,
+        visits: localVisits,
+        localVisits,
+        localUpvotes,
+        localDownvotes,
+        localFavorites,
+        localFollowers,
+      });
+    }
+
+    function mergeUnique(lists: ExpCardData[][], limit: number): ExpCardData[] {
+      const seen = new Set<string>();
+      const out: ExpCardData[] = [];
+      for (const list of lists) {
+        for (const item of list) {
+          if (seen.has(item.idKey)) continue;
+          seen.add(item.idKey);
+          out.push(item);
+          if (out.length >= limit) return out;
+        }
+      }
+      return out;
+    }
+
+    const FALLBACK_GRADIENTS = [
+      'linear-gradient(135deg, #2563eb 0%, #1e40af 100%)',
+      'linear-gradient(135deg, #059669 0%, #047857 100%)',
+      'linear-gradient(135deg, #d97706 0%, #b45309 100%)',
+      'linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%)',
+      'linear-gradient(135deg, #dc2626 0%, #991b1b 100%)',
+      'linear-gradient(135deg, #0891b2 0%, #155e75 100%)',
+    ];
+
+    function cardInitials(title: string): string {
+      const words = title.trim().split(/\s+/).filter(Boolean);
+      if (words.length >= 2) return (words[0]![0]! + words[1]![0]!).toUpperCase();
+      if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
+      return 'RB';
+    }
+
+    function cardFallbackBg(key: string): string {
+      let hash = 0;
+      for (let i = 0; i < key.length; i++) {
+        hash = (hash * 31 + key.charCodeAt(i)) | 0;
+      }
+      return FALLBACK_GRADIENTS[Math.abs(hash) % FALLBACK_GRADIENTS.length]!;
+    }
+
+    function renderFallbackThumb(card: ExpCardData): string {
+      const initials = escapeHtml(cardInitials(card.title));
+      const bg = cardFallbackBg(card.idKey || card.title);
+      return `<div class="rbx-home-thumb-fallback" style="background:${bg}" aria-hidden="true">${initials}</div>`;
+    }
+
+    function renderExpCard(card: ExpCardData, eager = false): string {
+      const src = card.iconUrl || card.thumbUrl;
+      const initials = escapeHtml(cardInitials(card.title));
+      const bg = cardFallbackBg(card.idKey || card.title);
+      const media = src
+        ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(card.title)}" class="rbx-home-thumb" width="150" height="150" loading="${eager ? 'eager' : 'lazy'}" decoding="async" data-fallback-initials="${initials}" data-fallback-bg="${bg}" />`
+        : renderFallbackThumb(card);
+      const ratingHtml =
+        card.ratingPct !== null
+          ? `<span class="rbx-home-metric" title="Rating">${THUMB_UP_SVG}<span>${escapeHtml(`${card.ratingPct}%`)}</span></span>`
+          : '';
+      const liveBadge = card.playing > 0 ? `<span class="rbx-home-live-badge">LIVE</span>` : '';
+      const rightLabel = `${formatCompact(card.playing > 0 ? card.playing : 0)} playing`;
+      const playHref = `${card.href}${card.href.includes('?') ? '&' : '?'}autoPlay=1`;
+
+      return `
+        <article class="rbx-home-card" data-place-id="${escapeHtml(card.idKey)}" data-place-key="${escapeHtml(normalizePlaceKey(card.placeFile || ''))}" data-title-key="${escapeHtml(normalizePlaceKey(card.title))}">
+          <div class="rbx-home-thumb-box">
+            <a href="${escapeHtml(card.href)}" class="rbx-home-card-link" aria-label="${escapeHtml(card.title)}">
+              ${media}
+            </a>
+            ${liveBadge}
+            <a href="${escapeHtml(playHref)}" class="rbx-home-quick-play" title="Play ${escapeHtml(card.title)}" aria-label="Play ${escapeHtml(card.title)}">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+            </a>
+          </div>
+          <a href="${escapeHtml(card.href)}" class="rbx-home-card-link">
+            <h3 class="rbx-home-card-title" title="${escapeHtml(card.title)}">${escapeHtml(card.title)}</h3>
+            <div class="rbx-home-card-meta">
+              ${ratingHtml}
+              <span class="rbx-home-metric" title="Active Players">${USERS_SVG}<span class="rbx-home-playing-text">${escapeHtml(rightLabel)}</span></span>
+            </div>
+          </a>
+        </article>
+      `;
+    }
+
+    function renderAddConnectionsTile(): string {
+      return `
+        <a href="/users/friends" class="rbx-home-friend-tile" aria-label="Add Connections">
+          <span class="rbx-home-friend-avatar rbx-home-friend-add" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </span>
+          <span class="rbx-home-friend-name">Add Connections</span>
+        </a>
+      `;
+    }
+
+    function renderShelfCards(gridId: string, cards: ExpCardData[], eagerCount = 0): void {
+      const grid = document.getElementById(gridId);
+      if (!grid) return;
+      if (!cards.length) {
+        grid.innerHTML = `<div style="color:var(--rbx-text-muted);font-size:14px;padding:12px 0">No playable experiences available right now.</div>`;
+        return;
+      }
+      grid.innerHTML = cards.map((c, idx) => renderExpCard(c, idx < eagerCount)).join('');
+    }
+
+    function renderClassicShelf(mode: 'classic' | '2006-2010' | '2011-2014'): void {
+      const grid = document.getElementById('home-classic-grid');
+      if (!grid) return;
+      const seeAll = document.getElementById('home-classic-see-all') as HTMLAnchorElement | null;
+      if (seeAll) {
+        seeAll.href = mode === '2011-2014' ? '/charts?era=2011-2014' : '/charts?era=2006-2010';
+      }
+      let items: ExpCardData[] = [];
+      if (mode === '2006-2010') {
+        items = classic2006;
+      } else if (mode === '2011-2014') {
+        items = classic2011;
+      } else {
+        const interleaved: ExpCardData[] = [];
+        const maxLen = Math.max(classic2006.length, classic2011.length);
+        for (let i = 0; i < maxLen; i++) {
+          if (classic2006[i]) interleaved.push(classic2006[i]!);
+          if (classic2011[i]) interleaved.push(classic2011[i]!);
+        }
+        items = mergeUnique([interleaved], 64);
+      }
+      let playableClassic = playableOnly(sortByLocalWeight(items)).slice(0, 24);
+      if (!playableClassic.length && allPlayableCache.length) {
+        playableClassic =
+          mode === '2006-2010'
+            ? allPlayableCache.slice(0, 24)
+            : mode === '2011-2014'
+              ? rotateCards(allPlayableCache, 2).slice(0, 24)
+              : rotateCards(allPlayableCache, 3).slice(0, 24);
+      }
+      renderShelfCards('home-classic-grid', playableClassic, 8);
+      grid.scrollLeft = 0;
+      refreshCarouselButtons();
+    }
+
+    function playableOnly(cards: ExpCardData[]): ExpCardData[] {
+      return cards.filter(isPlayableCard);
+    }
+
+    function rotateCards(cards: ExpCardData[], offset: number): ExpCardData[] {
+      if (cards.length <= 1) return cards;
+      const n = offset % cards.length;
+      return [...cards.slice(n), ...cards.slice(0, n)];
+    }
+
+    let allPlayableLoaded = false;
+
+    function renderAllPlayableGrid(): void {
+      if (allPlayableLoaded) return;
+      const grid = document.getElementById('home-all-grid');
+      if (!grid) return;
+      const seen = new Set<string>();
+      const cards: ExpCardData[] = [];
+      for (const card of allPlayableCache) {
+        const key = card.idKey || card.href;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        cards.push(card);
+      }
+      const countEl = document.getElementById('home-all-count');
+      if (countEl) countEl.textContent = String(cards.length);
+      if (!cards.length) {
+        grid.innerHTML = `<div style="grid-column:1/-1;color:var(--rbx-text-muted)">No playable experiences staged yet.</div>`;
+        return;
+      }
+      grid.innerHTML = cards.map((c, idx) => renderExpCard(c, idx < 12)).join('');
+    }
+
+    async function loadAllPlayable(): Promise<void> {
+      const grid = document.getElementById('home-all-grid');
+      if (!grid) return;
+      const staged = new Set<string>();
+      for (const k of livePlaceKeys) staged.add(k);
+      try {
+        let cursor: string | undefined;
+        const collected: CatalogEntry[] = [];
+        for (let page = 0; page < 40; page++) {
+          const res = await CatalogApi.listEntries({ sort: 'updated', limit: 100, cursor });
+          if (!res || !Array.isArray(res.entries)) break;
+          collected.push(...res.entries);
+          if (!res.hasMore || !res.nextCursor) break;
+          cursor = res.nextCursor;
+        }
+        const cards: ExpCardData[] = [];
+        const seen = new Set<string>();
+        for (const entry of collected) {
+          localStatsByPlaceId.set(entry.placeId, entry);
+          const pk = normalizePlaceKey(entry.placeFile || '');
+          const tk = normalizePlaceKey(entry.title || '');
+          const stagedFile = pk !== '' && pk !== 'baseplate' && staged.has(pk);
+          const stagedTitle = tk !== '' && staged.has(tk);
+          if (!stagedFile && !stagedTitle) continue;
+          if (seen.has(String(entry.placeId))) continue;
+          seen.add(String(entry.placeId));
+          cards.push(fromCatalog(entry));
+        }
+        cards.sort((a, b) => {
+          if (b.playing !== a.playing) return b.playing - a.playing;
+          const ha = a.thumbUrl || a.iconUrl ? 1 : 0;
+          const hb = b.thumbUrl || b.iconUrl ? 1 : 0;
+          if (ha !== hb) return hb - ha;
+          if ((b.visits || 0) !== (a.visits || 0)) return (b.visits || 0) - (a.visits || 0);
+          return a.title.localeCompare(b.title);
+        });
+        if (!cards.length) {
+          renderAllPlayableGrid();
+          return;
+        }
+        allPlayableLoaded = true;
+        const countEl = document.getElementById('home-all-count');
+        if (countEl) countEl.textContent = String(cards.length);
+        grid.innerHTML = cards.map((c, idx) => renderExpCard(c, idx < 12)).join('');
+      } catch {
+        if (!allPlayableCache.length) {
+          grid.innerHTML = `<div style="grid-column:1/-1;color:var(--rbx-text-muted)">Could not load playable experiences.</div>`;
+        } else {
+          renderAllPlayableGrid();
+        }
+      }
+    }
+
+    function renderFromOmniBundle(bundle: OmniBundleResponse): void {
+      lastOmniBundle = bundle;
+      const localEntries = Array.from(localStatsByPlaceId.values()).map(fromCatalog);
+      const cont = getOmniSortGames(bundle, 'continue').map(fromOmniGame);
+      const rec = getOmniSortGames(bundle, 'recommended').map(fromOmniGame);
+      const playing = getOmniSortGames(bundle, 'top_playing').map(fromOmniGame);
+      const rated = getOmniSortGames(bundle, 'top_rated').map(fromOmniGame);
+      const upcoming = getOmniSortGames(bundle, 'up_and_coming').map(fromOmniGame);
+      classic2006 = getOmniSortGames(bundle, 'classic_2006_2010').map(fromOmniGame);
+      classic2011 = getOmniSortGames(bundle, 'classic_2011_2014').map(fromOmniGame);
+
+      const allPlayable = playableOnly(
+        sortByLocalWeight(
+          mergeUnique([localEntries, cont, rec, playing, rated, upcoming, classic2006, classic2011], 200),
+        ),
+      );
+      allPlayableCache = allPlayable;
+      const byRating = [...allPlayable].sort(
+        (a, b) => (b.ratingPct ?? -1) - (a.ratingPct ?? -1) || b.localFavorites - a.localFavorites,
+      );
+      const byTitle = [...allPlayable].sort((a, b) => a.title.localeCompare(b.title));
+
+      const continueCards = mergeUnique(
+        [playableOnly(sortByLocalWeight(cont)), allPlayable],
+        24,
+      );
+      const recommendedCards = mergeUnique(
+        [playableOnly(sortByLocalWeight(rec)), rotateCards(allPlayable, 1)],
+        24,
+      );
+      const playingCards = mergeUnique(
+        [playableOnly(sortByLocalWeight(playing)), rotateCards(allPlayable, 2)],
+        24,
+      );
+      const ratedCards = mergeUnique(
+        [playableOnly(sortByLocalWeight(rated)), byRating],
+        24,
+      );
+      const upcomingCards = mergeUnique(
+        [playableOnly(sortByLocalWeight(upcoming)), rotateCards(byTitle, 1)],
+        24,
+      );
+
+      renderShelfCards('home-continue-grid', continueCards, 8);
+      renderShelfCards('home-recommended-grid', recommendedCards, 8);
+      renderShelfCards('home-playing-grid', playingCards, 0);
+      renderShelfCards('home-rated-grid', ratedCards, 0);
+
+      renderClassicShelf('classic');
+
+      renderShelfCards('home-upcoming-grid', upcomingCards, 0);
+
+      renderAllPlayableGrid();
+      refreshCarouselButtons();
+    }
+
+    function absorbLiveRooms(rooms: RccRoom[]): void {
+      livePlayersByPlace.clear();
+      for (const r of rooms) {
+        if (r.players > 0) {
+          const pk = normalizePlaceKey(r.place);
+          const tk = normalizePlaceKey(r.title);
+          if (pk) livePlayersByPlace.set(pk, (livePlayersByPlace.get(pk) || 0) + r.players);
+          if (tk && tk !== pk) livePlayersByPlace.set(tk, (livePlayersByPlace.get(tk) || 0) + r.players);
+        }
+      }
+    }
+
+    function renderFriendsStrip(list: FriendEntry[]): void {
+      const friendsStrip = document.getElementById('home-friends-strip');
+      const friendsCountEl = document.getElementById('home-friends-count');
+      if (!friendsStrip) return;
+      if (friendsCountEl) friendsCountEl.textContent = String(list.length);
+      if (list.length === 0) {
+        friendsStrip.innerHTML = renderAddConnectionsTile();
+        return;
+      }
+      const sortedFriends = [...list].sort((a, b) => {
+        const aInGame = a.userPresenceType === 2 || (a.placeId > 0 && Boolean(a.roomId)) ? 2 : a.isOnline ? 1 : 0;
+        const bInGame = b.userPresenceType === 2 || (b.placeId > 0 && Boolean(b.roomId)) ? 2 : b.isOnline ? 1 : 0;
+        if (bInGame !== aInGame) return bInGame - aInGame;
+        return (a.displayName || a.name).localeCompare(b.displayName || b.name);
+      });
+      friendsStrip.innerHTML =
+        renderAddConnectionsTile() +
+        sortedFriends
+          .map((f) => {
+            const label = f.displayName || f.name;
+            const initial = escapeHtml(label.slice(0, 1).toUpperCase());
+            const inGame = f.userPresenceType === 2 || (f.placeId > 0 && (f.isOnline || Boolean(f.roomId)));
+            const dotColor = inGame ? '#00b06f' : f.isOnline ? '#00a2ff' : '';
+            const img =
+              f.thumbnail && isSafeSameOriginImg(f.thumbnail)
+                ? `<img src="${escapeHtml(f.thumbnail)}" alt="${escapeHtml(label)}" loading="lazy" data-fallback-avatar="${initial}" />`
+                : `<span class="rbx-home-friend-avatar-fallback">${initial}</span>`;
+            const statusText = inGame
+              ? escapeHtml(f.lastLocation || f.presence || 'In Game')
+              : f.isOnline
+                ? 'Online'
+                : '';
+            const statusHtml = statusText ? `<span class="rbx-home-friend-status" title="${statusText}">${statusText}</span>` : '';
+            const joinHtml =
+              inGame && f.placeId > 0
+                ? `<a href="/games/${encodeURIComponent(String(f.placeId))}?autoPlay=1" class="rbx-home-friend-join">Join</a>`
+                : '';
+            const profileHref = `/users/${encodeURIComponent(String(f.id))}/profile`;
+            return `
+              <div class="rbx-home-friend-tile">
+                <a href="${escapeHtml(profileHref)}" style="display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;color:inherit;text-decoration:none">
+                  <div class="rbx-home-friend-avatar" data-ingame="${inGame ? 'true' : 'false'}">
+                    ${img}
+                    <span class="rbx-status-dot" data-online="${f.isOnline || inGame ? 'true' : 'false'}" style="position:absolute;bottom:4px;right:4px;border:2px solid var(--rbx-bg)${dotColor ? `;background:${dotColor}` : ''}"></span>
+                  </div>
+                  <span class="rbx-home-friend-name">${escapeHtml(label)}</span>
+                </a>
+                ${statusHtml}
+                ${joinHtml}
+              </div>`;
+          })
+          .join('');
+    }
+
+    function updateLiveCardBadgesInPlace(): void {
+      document.querySelectorAll<HTMLElement>('article.rbx-home-card[data-place-id]').forEach((el) => {
+        const pk = el.getAttribute('data-place-key') || '';
+        const tk = el.getAttribute('data-title-key') || '';
+        const live = Math.max(
+          pk ? livePlayersByPlace.get(pk) || 0 : 0,
+          tk ? livePlayersByPlace.get(tk) || 0 : 0,
+        );
+        const textEl = el.querySelector<HTMLElement>('.rbx-home-playing-text');
+        if (textEl) textEl.textContent = `${formatCompact(live)} playing`;
+        const thumbBox = el.querySelector<HTMLElement>('.rbx-home-thumb-box');
+        if (!thumbBox) return;
+        let badge = thumbBox.querySelector<HTMLElement>('.rbx-home-live-badge');
+        if (live > 0 && !badge) {
+          badge = document.createElement('span');
+          badge.className = 'rbx-home-live-badge';
+          badge.textContent = 'LIVE';
+          thumbBox.appendChild(badge);
+        } else if (live <= 0 && badge) {
+          badge.remove();
+        }
+      });
+    }
+
+    async function refreshLiveHomeData(): Promise<void> {
+      if (document.hidden) return;
+      const isSignedIn = Boolean((window as unknown as { __RBX_SESSION__?: unknown }).__RBX_SESSION__);
+      const [roomsRes, friendsRes] = await Promise.allSettled([
+        RccApi.listRooms(),
+        isSignedIn ? SocialApi.friends() : Promise.resolve({ data: [] as FriendEntry[] }),
+      ]);
+      if (roomsRes.status === 'fulfilled') {
+        absorbLiveRooms((roomsRes.value.rooms || []) as RccRoom[]);
+        updateLiveCardBadgesInPlace();
+      }
+      if (isSignedIn && friendsRes.status === 'fulfilled') {
+        renderFriendsStrip(friendsRes.value.data || []);
+      }
+    }
+
+    async function loadHome(): Promise<void> {
+      // Instant zero-flicker hydration from sessionStorage / memory cache
+      const warmBundle = getCachedOmniBundle();
+      if (warmBundle) {
+        renderFromOmniBundle(warmBundle);
+      }
+
+      // Single-round-trip omni-bundle + real catalog stats + live RCC rooms + friends + staged places in parallel
+      const [bundleRes, friendsRes, catalogRes, roomsRes, placesRes] = await Promise.allSettled([
+        fetchOmniBundle({ onUpdate: renderFromOmniBundle }),
+        !(window as unknown as { __RBX_SESSION__?: unknown }).__RBX_SESSION__
+          ? Promise.resolve({ data: [] as FriendEntry[] })
+          : SocialApi.friends(),
+        CatalogApi.listEntries({ sort: 'popular', limit: 100 }),
+        RccApi.listRooms(),
+        RccApi.listPlaces(),
+      ]);
+
+      if (catalogRes.status === 'fulfilled') {
+        for (const e of catalogRes.value.entries || []) {
+          localStatsByPlaceId.set(e.placeId, e);
+        }
+      }
+      if (roomsRes.status === 'fulfilled') {
+        absorbLiveRooms((roomsRes.value.rooms || []) as RccRoom[]);
+      }
+      if (placesRes.status === 'fulfilled') {
+        absorbLivePlaces(placesRes.value.places || []);
+        void loadAllPlayable();
+      }
+
+      const bundle = bundleRes.status === 'fulfilled' ? bundleRes.value : lastOmniBundle;
+      if (bundle) {
+        renderFromOmniBundle(bundle);
+      } else {
+        // Fallback when omni-bundle endpoint is not mounted
+        const [omniRes, trendAllRes, playingRes, ratedRes, upcomingRes, era06Res, era11Res] =
+          await Promise.allSettled([
+            Wave3Api.catalogHome(),
+            TrendingApi.query({ era: 'all', sort: 'trending', page: 1, limit: 48 }),
+            TrendingApi.query({ era: 'all', sort: 'most_playing', page: 1, limit: 24 }),
+            TrendingApi.query({ era: 'all', sort: 'top_rated', page: 1, limit: 24 }),
+            TrendingApi.query({ era: 'all', sort: 'up_and_coming', page: 1, limit: 24 }),
+            TrendingApi.query({ era: '2006-2010', sort: 'trending', page: 1, limit: 18 }),
+            TrendingApi.query({ era: '2011-2014', sort: 'trending', page: 1, limit: 18 }),
+          ]);
+
+        const trendAll = trendAllRes.status === 'fulfilled' ? trendAllRes.value.entries || [] : [];
+        const trendPlaying = playingRes.status === 'fulfilled' ? playingRes.value.entries || [] : [];
+        const trendRated = ratedRes.status === 'fulfilled' ? ratedRes.value.entries || [] : [];
+        const trendUpcoming = upcomingRes.status === 'fulfilled' ? upcomingRes.value.entries || [] : [];
+        const rawEra06 = era06Res.status === 'fulfilled' ? era06Res.value.entries || [] : [];
+        const rawEra11 = era11Res.status === 'fulfilled' ? era11Res.value.entries || [] : [];
+        classic2006 = rawEra06.map(fromTrending);
+        classic2011 = rawEra11.map(fromTrending);
+
+        for (const list of [trendAll, trendPlaying, trendRated, trendUpcoming, rawEra06, rawEra11]) {
+          for (const item of list) {
+            if (!trendingByPlaceId.has(item.placeId)) {
+              trendingByPlaceId.set(item.placeId, item);
+            }
+          }
+        }
+
+        const sorts: HomeShelf[] =
+          omniRes.status === 'fulfilled' && Array.isArray(omniRes.value.sorts)
+            ? (omniRes.value.sorts as HomeShelf[])
+            : [];
+        const shelfEntries = (topicId: string): ExpCardData[] => {
+          const found = sorts.find((s) => s.topicId === topicId || s.sort === topicId);
+          return (found?.entries || []).map(fromCatalog);
+        };
+
+        const localEntries = Array.from(localStatsByPlaceId.values()).map(fromCatalog);
+        allPlayableCache = playableOnly(sortByLocalWeight(mergeUnique([localEntries, trendAll.map(fromTrending)], 200)));
+        const continueCards = playableOnly(
+          sortByLocalWeight(
+            mergeUnique(
+              [
+                localEntries,
+                shelfEntries('favorites'),
+                shelfEntries('continue'),
+                trendAll.map(fromTrending),
+                trendPlaying.map(fromTrending),
+                trendRated.map(fromTrending),
+              ],
+              200,
+            ),
+          ),
+        ).slice(0, 24);
+
+        const recommendedCards = playableOnly(
+          sortByLocalWeight(
+            mergeUnique([localEntries, shelfEntries('recommended'), trendAll.map(fromTrending), trendRated.map(fromTrending)], 200),
+          ),
+        ).slice(0, 24);
+
+        const playingCards = playableOnly(
+          sortByLocalWeight(
+            mergeUnique([localEntries, trendPlaying.map(fromTrending), shelfEntries('top_playing'), trendAll.map(fromTrending)], 200),
+          ),
+        ).slice(0, 24);
+
+        const ratedCards = playableOnly(
+          sortByLocalWeight(
+            mergeUnique([localEntries, trendRated.map(fromTrending), shelfEntries('top_rated'), trendAll.map(fromTrending)], 200),
+          ),
+        ).slice(0, 24);
+
+        const upcomingCards = playableOnly(
+          sortByLocalWeight(
+            mergeUnique([localEntries, trendUpcoming.map(fromTrending), trendAll.slice(12).map(fromTrending)], 200),
+          ),
+        ).slice(0, 24);
+
+        renderShelfCards('home-continue-grid', continueCards, 8);
+        renderShelfCards('home-recommended-grid', recommendedCards, 0);
+        renderShelfCards('home-playing-grid', playingCards, 0);
+        renderShelfCards('home-rated-grid', ratedCards, 0);
+
+        renderClassicShelf('classic');
+
+        renderShelfCards('home-upcoming-grid', upcomingCards, 0);
+
+        renderAllPlayableGrid();
+        refreshCarouselButtons();
+      }
+
+      if (friendsRes.status === 'fulfilled') {
+        renderFriendsStrip(friendsRes.value.data || []);
+      }
+    }
+
+    const liveRefreshTimer = window.setInterval(() => {
+      void refreshLiveHomeData();
+    }, 30_000);
+    window.addEventListener('pagehide', () => window.clearInterval(liveRefreshTimer), { once: true });
+
+    function refreshCarouselButtons(): void {
+      document.querySelectorAll<HTMLElement>('.rbx-home-track').forEach((track) => {
+        const parent = track.parentElement;
+        if (!parent) return;
+        let wrap = parent.classList.contains('rbx-home-rail-wrap') ? parent : null;
+        if (!wrap) {
+          wrap = document.createElement('div');
+          wrap.className = 'rbx-home-rail-wrap';
+          parent.insertBefore(wrap, track);
+          wrap.appendChild(track);
+          const prev = document.createElement('button');
+          prev.type = 'button';
+          prev.className = 'rbx-home-rail-btn rbx-home-rail-btn--prev';
+          prev.setAttribute('aria-label', 'Scroll left');
+          prev.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>';
+          const next = document.createElement('button');
+          next.type = 'button';
+          next.className = 'rbx-home-rail-btn rbx-home-rail-btn--next';
+          next.setAttribute('aria-label', 'Scroll right');
+          next.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>';
+          wrap.appendChild(prev);
+          wrap.appendChild(next);
+          prev.addEventListener('click', () => {
+            track.scrollBy({ left: -Math.max(320, track.clientWidth * 0.75), behavior: 'smooth' });
+          });
+          next.addEventListener('click', () => {
+            track.scrollBy({ left: Math.max(320, track.clientWidth * 0.75), behavior: 'smooth' });
+          });
+          track.addEventListener('scroll', () => updateTrackArrows(track, prev, next), { passive: true });
+        }
+        const prevBtn = wrap.querySelector<HTMLButtonElement>('.rbx-home-rail-btn--prev');
+        const nextBtn = wrap.querySelector<HTMLButtonElement>('.rbx-home-rail-btn--next');
+        if (prevBtn && nextBtn) updateTrackArrows(track, prevBtn, nextBtn);
+      });
+    }
+
+    function updateTrackArrows(track: HTMLElement, prev: HTMLButtonElement, next: HTMLButtonElement): void {
+      prev.hidden = track.scrollLeft <= 2;
+      next.hidden = track.scrollLeft + track.clientWidth >= track.scrollWidth - 2;
+    }
+
+    // CSP-safe delegated broken image fallback for game thumbnails and friend avatars.
+    document.addEventListener(
+      'error',
+      (ev) => {
+        const target = ev.target;
+        if (!(target instanceof HTMLImageElement)) return;
+        const initials = target.getAttribute('data-fallback-initials');
+        if (initials !== null) {
+          const div = document.createElement('div');
+          div.className = 'rbx-home-thumb-fallback';
+          div.style.background = target.getAttribute('data-fallback-bg') || FALLBACK_GRADIENTS[0]!;
+          div.setAttribute('aria-hidden', 'true');
+          div.textContent = initials;
+          target.replaceWith(div);
+          return;
+        }
+        const avatarInitial = target.getAttribute('data-fallback-avatar');
+        if (avatarInitial !== null) {
+          const span = document.createElement('span');
+          span.className = 'rbx-home-friend-avatar-fallback';
+          span.textContent = avatarInitial;
+          target.replaceWith(span);
+        }
+      },
+      true,
+    );
+
+    window.addEventListener('resize', () => refreshCarouselButtons(), { passive: true });
+
+    document.querySelectorAll<HTMLButtonElement>('#home-classic-bar [data-classic-era]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#home-classic-bar [data-classic-era]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+        btn.setAttribute('aria-pressed', 'true');
+        const mode = (btn.dataset.classicEra as 'classic' | '2006-2010' | '2011-2014') || 'classic';
+        renderClassicShelf(mode);
+      });
+    });
+
+    void loadHome();
+  </script>
+</Shell>

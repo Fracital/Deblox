@@ -1,0 +1,966 @@
+---
+// /studioc - Real Roblox Studio shell backed by real compiled kiemfp_core.wasm
+// (Lua 5.1.4 + zlib + LZ4 + Log + Base + G3D math) plus studio_decomp.wasm and
+// the Studio Luau VM bridge / integrator / router.
+// Displays the exact Roblox Studio QML loading screen (identical to /studiowin)
+// while booting /studio-wasm/kiemfp_core.js and mounting the Studio shell.
+import '../lib/studio-ui-shell.css';
+import { STUDIO_PLACE_TEMPLATES } from '../lib/studio-router';
+const placeTemplates = STUDIO_PLACE_TEMPLATES.map((t) => ({
+  templateId: t.templateId,
+  placeId: t.placeId,
+  name: t.name,
+  slug: t.slug,
+  aliases: t.aliases || [],
+}));
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Roblox Studio</title>
+    <link rel="icon" href="/favicon.ico" />
+    <meta name="theme-color" content="#FFFFFF" />
+    <script is:inline>
+      (function () {
+        function resolveTheme() {
+          try {
+            var stored =
+              window.localStorage.getItem('rbx-theme') ||
+              window.localStorage.getItem('theme') ||
+              '';
+            var low = stored.trim().toLowerCase();
+            if (low === 'dark' || low === 'light') return low;
+          } catch (_) {}
+          if (
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches
+          ) {
+            return 'dark';
+          }
+          return 'light';
+        }
+        function applyTheme(t) {
+          document.documentElement.dataset.studioTheme = t;
+          document.documentElement.style.colorScheme = t;
+          window.__vibeStudioTheme = t;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            meta.setAttribute('content', t === 'dark' ? '#2E2E2E' : '#FFFFFF');
+          }
+          var caret = document.querySelector('#studio-loader .st-caret-img');
+          if (caret) {
+            caret.setAttribute('src', '/studio-icons/dropdown_arrow_' + t + '.png');
+          }
+        }
+        applyTheme(resolveTheme());
+        document.addEventListener('DOMContentLoaded', function () {
+          applyTheme(resolveTheme());
+        });
+        if (typeof window.matchMedia === 'function') {
+          var mq = window.matchMedia('(prefers-color-scheme: dark)');
+          var onChange = function () {
+            applyTheme(resolveTheme());
+          };
+          if (typeof mq.addEventListener === 'function') {
+            mq.addEventListener('change', onChange);
+          } else if (typeof mq.addListener === 'function') {
+            mq.addListener(onChange);
+          }
+        }
+      })();
+    </script>
+    <link rel="preload" href="/studio-loader/header_background.webp" as="image" />
+    <link rel="preload" href="/studio-loader/header_glow.png" as="image" />
+    <link rel="preload" href="/studio-loader/roblox_studio_letterfrom_logo.png" as="image" />
+    <link rel="preload" href="/studio-loader/ThreeBoxLoadingAnimation.gif" as="image" />
+    <link rel="preload" href="/studio-wasm/kiemfp_core.wasm" as="fetch" crossorigin />
+    <link rel="preload" href="/studio-wasm/studio_decomp.wasm" as="fetch" crossorigin />
+    <link rel="preload" href="/studio-wasm/studio_luau.wasm" as="fetch" crossorigin />
+    <link rel="preload" href="/studio-icons/dropdown_arrow_light.png" as="image" />
+    <link rel="preload" href="/studio-icons/dropdown_arrow_dark.png" as="image" />
+    <script is:inline define:vars={{ placeTemplates }}>
+      (function () {
+        function normSlug(s) {
+          return String(s || '')
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '');
+        }
+        function safeDecode(seg) {
+          try {
+            return decodeURIComponent(seg);
+          } catch (_) {
+            return seg;
+          }
+        }
+        function isNumericId(s) {
+          return /^[1-9][0-9]{0,16}$/.test(String(s || ''));
+        }
+        function findByPlaceId(pid) {
+          var target = String(pid || '').trim();
+          for (var i = 0; i < placeTemplates.length; i++) {
+            if (placeTemplates[i].placeId === target) return placeTemplates[i];
+          }
+          return null;
+        }
+        function findBySlug(raw) {
+          var slug = normSlug(raw);
+          if (!slug) return null;
+          for (var i = 0; i < placeTemplates.length; i++) {
+            var t = placeTemplates[i];
+            if (t.slug === slug || normSlug(t.name) === slug) return t;
+            if (t.aliases && t.aliases.length) {
+              for (var j = 0; j < t.aliases.length; j++) {
+                if (normSlug(t.aliases[j]) === slug) return t;
+              }
+            }
+          }
+          return null;
+        }
+
+        var panels = {
+          play: true,
+          toolbox: true,
+          explorer: true,
+          properties: true,
+          output: true,
+          debugger: true,
+          scripts: true,
+          script: true,
+        };
+        var ribbonTabs = {
+          home: true,
+          model: true,
+          avatar: true,
+          test: true,
+          view: true,
+          plugins: true,
+          ui: true,
+        };
+
+        var u = new URL(window.location.href);
+        var queryPlaceId = (u.searchParams.get('placeId') || '').trim();
+        var queryTitle = (u.searchParams.get('title') || '').trim();
+        var queryMode = (u.searchParams.get('mode') || u.searchParams.get('playMode') || '').trim();
+        var cleanPath = (u.pathname || '/studioc').replace(/\/+$/, '') || '/studioc';
+        var rel = '';
+        if (cleanPath === '/studioc') {
+          rel = '';
+        } else if (cleanPath.indexOf('/studioc/') === 0) {
+          rel = cleanPath.slice('/studioc/'.length);
+        }
+        var segments = rel ? rel.split('/').filter(Boolean) : [];
+        var head = segments.length ? segments[0].toLowerCase() : '';
+
+        var placeId = '';
+        var placeSlug = '';
+        var placeName = '';
+        var templateIndex = null;
+        var initialView = null;
+        var initialPanel = null;
+
+        if (head === 'start') {
+          initialView = 'start';
+        } else if (head === 'view') {
+          initialView = normSlug(segments.slice(1).map(safeDecode).join('/')) || 'home';
+        } else if (head && panels[head]) {
+          initialPanel = head === 'script' ? 'scripts' : head;
+        } else if (head === 'place') {
+          var placeSeg = safeDecode(segments[1] || '').trim();
+          var placeTmpl = findByPlaceId(placeSeg) || findBySlug(placeSeg);
+          if (placeTmpl) {
+            placeId = placeTmpl.placeId;
+            placeSlug = placeTmpl.slug;
+            placeName = placeTmpl.name;
+            templateIndex = placeTmpl.templateId;
+          } else if (isNumericId(placeSeg)) {
+            placeId = placeSeg;
+            placeName = queryTitle || 'Place ' + placeSeg;
+          } else if (queryPlaceId && isNumericId(queryPlaceId)) {
+            placeId = queryPlaceId;
+            placeSlug = placeSeg;
+            placeName = queryTitle || 'Place ' + queryPlaceId;
+          }
+        } else if (head) {
+          var directTmpl = findByPlaceId(head) || findBySlug(safeDecode(segments[0]));
+          if (directTmpl) {
+            placeId = directTmpl.placeId;
+            placeSlug = directTmpl.slug;
+            placeName = directTmpl.name;
+            templateIndex = directTmpl.templateId;
+          } else if (isNumericId(segments[0])) {
+            placeId = segments[0];
+            placeName = queryTitle || 'Place ' + segments[0];
+          } else if (ribbonTabs[normSlug(head)]) {
+            initialView = normSlug(head);
+          }
+        }
+
+        if (!placeId && queryPlaceId && isNumericId(queryPlaceId)) {
+          var qTmpl = findByPlaceId(queryPlaceId);
+          placeId = queryPlaceId;
+          if (qTmpl) {
+            placeSlug = qTmpl.slug;
+            placeName = queryTitle || qTmpl.name;
+            templateIndex = qTmpl.templateId;
+          } else {
+            placeName = queryTitle || 'Place ' + queryPlaceId;
+          }
+        }
+
+        var directPlaceLaunch = Boolean(placeId);
+        window.__VIBESTUDIO_LAUNCH__ = {
+          placeId: placeId || null,
+          placeSlug: placeSlug || null,
+          placeName: placeName || null,
+          templateIndex: templateIndex,
+          initialView: initialView,
+          initialPanel: initialPanel,
+          playMode: queryMode || null,
+          directPlaceLaunch: directPlaceLaunch,
+        };
+
+        if (directPlaceLaunch) {
+          document.documentElement.dataset.directPlaceLaunch = '1';
+        }
+      })();
+    </script>
+    <style is:inline>
+      :root,
+      html[data-studio-theme="light"] {
+        --studio-bg: #FFFFFF;
+        --studio-fg: #191919;
+        --studio-muted: #B8B8B8;
+        --studio-menubar-bg: #f3f3f3;
+        --studio-menubar-border: #e3e3e3;
+        --studio-menubar-fg: #191919;
+      }
+      html[data-studio-theme="dark"] {
+        --studio-bg: #2E2E2E;
+        --studio-fg: #FFFFFF;
+        --studio-muted: #AAAAAA;
+        --studio-menubar-bg: #2e2e2e;
+        --studio-menubar-border: #3c3c3c;
+        --studio-menubar-fg: #ffffff;
+      }
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100vw;
+        height: 100vh;
+        overflow: hidden;
+        background: var(--studio-bg);
+        color: var(--studio-fg);
+        font-family: 'Segoe UI', Arial, sans-serif;
+      }
+      #studio-loader {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: 100vw;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        background: var(--studio-bg);
+        color: var(--studio-fg);
+        overflow: hidden;
+        z-index: 99999;
+        transition: opacity 0.2s ease;
+      }
+      #studio-loader.is-hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #studio-loader[hidden] {
+        display: none !important;
+      }
+      html[data-direct-place-launch="1"] #studio-loader:not([hidden]) {
+        opacity: 1 !important;
+        visibility: visible !important;
+        background: var(--studio-bg) !important;
+        pointer-events: auto !important;
+      }
+      .qml-loader-menubar {
+        flex: 0 0 26px;
+        width: 100%;
+        height: 26px;
+        box-sizing: border-box;
+        display: flex;
+        align-items: stretch;
+        justify-content: space-between;
+        background: var(--studio-menubar-bg);
+        border-bottom: 1px solid var(--studio-menubar-border);
+        color: var(--studio-menubar-fg);
+        font-family: Source Sans Pro, 'Segoe UI', Arial, sans-serif;
+        font-size: 12px;
+        line-height: 1;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .qml-loader-file-btn {
+        flex: 0 0 56px;
+        width: 56px;
+        height: 25px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: #92b5ef;
+        color: #ffffff;
+        font-family: Source Sans Pro, 'Segoe UI', Arial, sans-serif;
+        font-size: 12px;
+        font-weight: 400;
+        line-height: 1;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+      .qml-loader-account {
+        flex: 0 0 auto;
+        height: 25px;
+        padding: 0 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 4px;
+        color: var(--studio-menubar-fg);
+        font-family: Source Sans Pro, 'Segoe UI', Arial, sans-serif;
+        font-size: 12px;
+        font-weight: 400;
+        line-height: 1;
+        white-space: nowrap;
+      }
+      .qml-banner {
+        position: relative;
+        flex: 0 0 205px;
+        width: 100%;
+        height: 205px;
+        overflow: hidden;
+        background: url('/studio-loader/header_background.webp') center / cover no-repeat;
+      }
+      .qml-banner-overlay {
+        position: absolute;
+        inset: 0;
+        background: #000000a6;
+      }
+      .qml-glow {
+        position: absolute;
+        top: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 1700px;
+        height: 149px;
+        background: url('/studio-loader/header_glow.png') top center / contain no-repeat;
+        pointer-events: none;
+      }
+      .qml-logo {
+        position: absolute;
+        top: 53px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 343px;
+        height: 48px;
+        display: block;
+      }
+      .qml-banner-title {
+        position: absolute;
+        bottom: 53px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-family: 'Segoe UI', Arial, sans-serif;
+        font-size: 21px;
+        font-weight: 400;
+        line-height: 1.5;
+        color: #ffffff;
+        white-space: nowrap;
+        text-align: center;
+      }
+      .qml-login-form-group {
+        position: relative;
+        flex: 1 1 auto;
+        width: 320px;
+        max-width: calc(100vw - 32px);
+        margin: 36px auto 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      #stl-status-text {
+        font-family: 'Segoe UI', Arial, sans-serif;
+        font-size: 18px;
+        font-weight: 400;
+        line-height: 1.25;
+        color: var(--studio-fg);
+        text-align: center;
+        white-space: nowrap;
+      }
+      .qml-loading-animation {
+        width: 82px;
+        height: 24px;
+        margin-top: 18px;
+        object-fit: contain;
+        display: block;
+      }
+      .qml-version-text {
+        position: absolute;
+        bottom: 15px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-family: 'Segoe UI', Arial, sans-serif;
+        color: var(--studio-muted);
+        font-size: 12px;
+        font-weight: 400;
+        line-height: 1.2;
+        text-align: center;
+        white-space: nowrap;
+      }
+      #studio-loader-retry {
+        margin-top: 14px;
+        padding: 6px 14px;
+        font-family: 'Segoe UI', Arial, sans-serif;
+        font-size: 13px;
+        color: var(--studio-fg);
+        background: transparent;
+        border: 1px solid var(--studio-muted);
+        border-radius: 3px;
+        cursor: pointer;
+      }
+      #studio-loader-retry[hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="studio-loader" role="status" aria-live="polite" aria-busy="true" aria-label="Loading Roblox Studio">
+      <div class="qml-loader-menubar" aria-hidden="true">
+        <div class="qml-loader-file-btn">FILE</div>
+        <div class="qml-loader-account">
+          <span>Roblox</span>
+          <img
+            class="st-caret-img"
+            src="/studio-icons/dropdown_arrow_light.png"
+            alt=""
+            width="10"
+            height="10"
+          />
+        </div>
+      </div>
+      <div class="qml-banner">
+        <div class="qml-banner-overlay">
+          <div class="qml-glow">
+            <img
+              class="qml-logo"
+              src="/studio-loader/roblox_studio_letterfrom_logo.png"
+              alt="Roblox Studio"
+              width="343"
+              height="48"
+              decoding="async"
+            />
+          </div>
+          <div class="qml-banner-title">Start creating your own experiences!</div>
+        </div>
+      </div>
+      <div class="qml-login-form-group">
+        <div id="stl-status-text">Logging in...</div>
+        <script is:inline>
+          (function () {
+            var launch = window.__VIBESTUDIO_LAUNCH__;
+            if (launch && launch.directPlaceLaunch) {
+              var el = document.getElementById('stl-status-text');
+              if (el) {
+                var name = launch.placeName || 'Place ' + launch.placeId;
+                el.textContent = 'Opening ' + name + '...';
+              }
+            }
+          })();
+        </script>
+        <img
+          class="qml-loading-animation"
+          src="/studio-loader/ThreeBoxLoadingAnimation.gif"
+          alt=""
+          width="82"
+          height="24"
+          decoding="async"
+        />
+        <button id="studio-loader-retry" type="button" hidden>Retry</button>
+        <div class="qml-version-text">Roblox Studio Version 0.578.0.5780566 https://roblox.int.eli.gift</div>
+      </div>
+    </div>
+
+    <div id="studio-app"></div>
+    <noscript>
+      <p style="padding:24px;font-family:'Segoe UI',Arial,sans-serif;">
+        Roblox Studio requires JavaScript and WebAssembly enabled.
+      </p>
+    </noscript>
+
+    <script is:inline>
+      (function () {
+        var launch = window.__VIBESTUDIO_LAUNCH__ || {};
+        var launchPlaceId = String(launch.placeId || '').trim();
+        var launchTitle = String(launch.placeName || '').trim();
+        var studioTitleBase = launchTitle || (launchPlaceId ? 'Place ' + launchPlaceId : '');
+        var studioDirty = false;
+        window.__vibeStudioDirty = false;
+        window.__vibeStudioLaunchPlace = {
+          placeId: launchPlaceId,
+          title: launchTitle,
+        };
+
+        function updateDocumentTitle() {
+          var base = studioTitleBase
+            ? studioTitleBase + ' - Roblox Studio'
+            : 'Roblox Studio';
+          document.title = studioDirty ? '* ' + base : base;
+        }
+
+        window.__vibeStudioSetDirty = function (dirty) {
+          studioDirty = Boolean(dirty);
+          window.__vibeStudioDirty = studioDirty;
+          updateDocumentTitle();
+        };
+
+        window.__vibeStudioSetTitle = function (title) {
+          studioTitleBase = title ? String(title).trim() : '';
+          updateDocumentTitle();
+        };
+
+        updateDocumentTitle();
+
+        window.addEventListener('beforeunload', function (ev) {
+          if (window.__vibeStudioDirty === true) {
+            ev.preventDefault();
+            ev.returnValue = '';
+          }
+        });
+
+        window.__studiocLaunchPlay = function (mode, opts) {
+          var playMode = mode === 'playHere' || mode === 'run' ? mode : 'play';
+          var wasm = window.__STUDIO_WASM__;
+          if (wasm && typeof wasm.launchPlayMode === 'function') {
+            wasm.launchPlayMode(playMode, opts);
+            return true;
+          }
+          var pid = (opts && opts.placeId) || launchPlaceId || '1818';
+          var title = (opts && opts.placeName) || launchTitle || ('Place ' + pid);
+          var src =
+            '/play-frame?placeId=' +
+            encodeURIComponent(pid) +
+            '&placeName=' +
+            encodeURIComponent(title) +
+            '&embed=studio&studioMode=' +
+            encodeURIComponent(playMode);
+          window.location.href = src;
+          return false;
+        };
+
+        var appEl = document.getElementById('studio-app');
+        function isPlaceFile(file) {
+          return file && /\.(rbxl|rbxlx)$/i.test(file.name || '');
+        }
+        if (appEl) {
+          appEl.addEventListener('dragover', function (ev) {
+            if (!ev.dataTransfer) return;
+            var items = ev.dataTransfer.items;
+            var hasFile = false;
+            if (items && items.length) {
+              for (var i = 0; i < items.length; i++) {
+                if (items[i].kind === 'file') {
+                  hasFile = true;
+                  break;
+                }
+              }
+            } else if (
+              ev.dataTransfer.types &&
+              typeof ev.dataTransfer.types.indexOf === 'function' &&
+              ev.dataTransfer.types.indexOf('Files') !== -1
+            ) {
+              hasFile = true;
+            }
+            if (hasFile) {
+              ev.preventDefault();
+              ev.dataTransfer.dropEffect = 'copy';
+            }
+          });
+          appEl.addEventListener('drop', function (ev) {
+            var files = ev.dataTransfer && ev.dataTransfer.files;
+            if (!files || !files.length) return;
+            var file = null;
+            for (var i = 0; i < files.length; i++) {
+              if (isPlaceFile(files[i])) {
+                file = files[i];
+                break;
+              }
+            }
+            if (!file) return;
+            ev.preventDefault();
+            file
+              .arrayBuffer()
+              .then(function (bytes) {
+                window.__vibeStudioDroppedPlace = { name: file.name, bytes: bytes };
+                var wasm = window.__STUDIO_WASM__;
+                if (wasm && typeof wasm.loadPlaceBytes === 'function') {
+                  wasm.loadPlaceBytes(new Uint8Array(bytes), file.name, undefined, true);
+                }
+                window.dispatchEvent(
+                  new CustomEvent('vibestudio:drop-place', {
+                    detail: { name: file.name, file: file, bytes: bytes },
+                  })
+                );
+              })
+              .catch(function () {});
+          });
+        }
+
+        function isAppFocused(target) {
+          if (!appEl) return false;
+          var active = document.activeElement;
+          if (active && (active === appEl || appEl.contains(active))) return true;
+          if (target && (target === appEl || appEl.contains(target))) return true;
+          return active === document.body || active === document.documentElement;
+        }
+        var capturedShortcuts = { KeyS: true, KeyW: true, KeyN: true };
+        window.addEventListener(
+          'keydown',
+          function (ev) {
+            var mod = ev.ctrlKey || ev.metaKey;
+            if (!mod || !capturedShortcuts[ev.code]) return;
+            if (!isAppFocused(ev.target)) return;
+            ev.preventDefault();
+            window.dispatchEvent(
+              new CustomEvent('vibestudio:shortcut', {
+                detail: {
+                  code: ev.code,
+                  ctrl: Boolean(ev.ctrlKey || ev.metaKey),
+                  shift: Boolean(ev.shiftKey),
+                  alt: Boolean(ev.altKey),
+                },
+              })
+            );
+          },
+          true
+        );
+
+        var liveChannel = null;
+        if (typeof BroadcastChannel === 'function') {
+          try {
+            liveChannel = new BroadcastChannel('rbx-studio-live');
+            window.__vibeStudioLiveChannel = liveChannel;
+            liveChannel.addEventListener('message', function (ev) {
+              window.dispatchEvent(
+                new CustomEvent('vibestudio:live-message', { detail: ev.data })
+              );
+            });
+          } catch (_) {
+            liveChannel = null;
+          }
+        }
+        window.addEventListener('pagehide', function () {
+          if (liveChannel) {
+            try {
+              liveChannel.close();
+            } catch (_) {}
+            liveChannel = null;
+          }
+        });
+      })();
+    </script>
+
+    <script is:inline src="/studio-wasm/kiemfp_core.js"></script>
+    <script is:inline>
+      (function () {
+        window.__kiemfpStatus = {
+          ready: false,
+          ok: false,
+          error: null,
+          lz4Version: null,
+          zlibVersion: null,
+        };
+        if (typeof window.createKiemfpCore !== 'function') {
+          window.__kiemfpStatus = {
+            ready: true,
+            ok: false,
+            error: 'createKiemfpCore unavailable',
+            lz4Version: null,
+            zlibVersion: null,
+          };
+          window.__kiemfpReady = Promise.resolve(null);
+          return;
+        }
+        window.__kiemfpReady = window
+          .createKiemfpCore({
+            locateFile: function (path) {
+              return '/studio-wasm/' + path;
+            },
+          })
+          .then(function (mod) {
+            window.__kiemfpCore = mod;
+            var luaL_newstate = mod.cwrap('luaL_newstate', 'number', []);
+            var luaL_openlibs = mod.cwrap('luaL_openlibs', null, ['number']);
+            var luaL_loadstring = mod.cwrap('luaL_loadstring', 'number', ['number', 'string']);
+            var lua_pcall = mod.cwrap('lua_pcall', 'number', ['number', 'number', 'number', 'number']);
+            var lua_tolstring = mod.cwrap('lua_tolstring', 'string', ['number', 'number', 'number']);
+            var lua_close = mod.cwrap('lua_close', null, ['number']);
+            var lz4Ver = null;
+            var zlibVer = null;
+            try {
+              if (typeof mod._LZ4_versionNumber === 'function') {
+                lz4Ver = mod._LZ4_versionNumber();
+              }
+            } catch (_) {}
+            try {
+              if (typeof mod._zlibVersion === 'function') {
+                var zlibVerFn = mod.cwrap('zlibVersion', 'string', []);
+                zlibVer = zlibVerFn();
+              }
+            } catch (_) {}
+            window.__kiemfpStatus = {
+              ready: true,
+              ok: true,
+              error: null,
+              lz4Version: lz4Ver,
+              zlibVersion: zlibVer,
+            };
+
+            window.__kiemfpEvalLua = function (code) {
+              var t0 = performance.now();
+              var L = 0;
+              try {
+                L = luaL_newstate();
+                if (!L) {
+                  return { ok: false, text: 'failed to allocate Lua state', ms: performance.now() - t0 };
+                }
+                luaL_openlibs(L);
+                var src = String(code);
+                var eq = '=';
+                while (src.indexOf(']' + eq + ']') !== -1) {
+                  eq += '=';
+                }
+                var wrapped =
+                  'local __out = {}\n' +
+                  'local print = function(...)\n' +
+                  '  local t = {}\n' +
+                  '  for i = 1, select(\'#\', ...) do t[i] = tostring(select(i, ...)) end\n' +
+                  '  __out[#__out + 1] = table.concat(t, \'\\t\')\n' +
+                  'end\n' +
+                  '_G.print = print\n' +
+                  'local __fn, __cerr = loadstring([' + eq + '[\n' + src + '\n]' + eq + '], \'=studioc\')\n' +
+                  'if not __fn then return \'__ERR_C:\' .. tostring(__cerr) end\n' +
+                  'local __ok, __ret = pcall(__fn)\n' +
+                  'if not __ok then return \'__ERR_R:\' .. tostring(__ret) end\n' +
+                  'if __ret ~= nil then __out[#__out + 1] = tostring(__ret) end\n' +
+                  'if #__out == 0 then return \'(nil)\' end\n' +
+                  'return table.concat(__out, \'\\n\')';
+                var lrc = luaL_loadstring(L, wrapped);
+                if (lrc !== 0) {
+                  return {
+                    ok: false,
+                    text: 'compile error: ' + lua_tolstring(L, -1, 0),
+                    ms: performance.now() - t0,
+                  };
+                }
+                var prc = lua_pcall(L, 0, 1, 0);
+                if (prc !== 0) {
+                  return {
+                    ok: false,
+                    text: 'runtime error: ' + lua_tolstring(L, -1, 0),
+                    ms: performance.now() - t0,
+                  };
+                }
+                var res = lua_tolstring(L, -1, 0);
+                if (res != null && res.indexOf('__ERR_C:') === 0) {
+                  return {
+                    ok: false,
+                    text: 'compile error: ' + res.slice(8),
+                    ms: performance.now() - t0,
+                  };
+                }
+                if (res != null && res.indexOf('__ERR_R:') === 0) {
+                  return {
+                    ok: false,
+                    text: 'runtime error: ' + res.slice(8),
+                    ms: performance.now() - t0,
+                  };
+                }
+                return {
+                  ok: true,
+                  text: res == null ? '(nil)' : String(res),
+                  ms: performance.now() - t0,
+                };
+              } catch (err) {
+                return {
+                  ok: false,
+                  text: err && err.message ? err.message : String(err),
+                  ms: performance.now() - t0,
+                };
+              } finally {
+                if (L) {
+                  try {
+                    lua_close(L);
+                  } catch (_) {}
+                }
+              }
+            };
+            return mod;
+          })
+          .catch(function (err) {
+            var msg = err && err.message ? err.message : String(err);
+            window.__kiemfpStatus = {
+              ready: true,
+              ok: false,
+              error: msg,
+              lz4Version: null,
+              zlibVersion: null,
+            };
+            console.error('kiemfp_core init failed:', err);
+            return null;
+          });
+      })();
+    </script>
+
+    <script>
+      import { bootStudioWasmUi } from '../lib/studio-wasm-ui';
+      import { bootLuauVmBridge } from '../lib/luau-vm-bridge';
+      import { bootStudioIntegrator } from '../lib/studio-integrator';
+      import { bootStudioRouter } from '../lib/studio-router';
+
+      const bootErrors: string[] = [];
+      const bootState = {
+        ok: true,
+        errors: bootErrors,
+        stage: 'init',
+        disposed: false,
+      };
+      (window as unknown as { __STUDIO_BOOT__?: typeof bootState }).__STUDIO_BOOT__ = bootState;
+
+      function recordBootError(stage: string, err: unknown): void {
+        const msg = err instanceof Error ? err.message : String(err);
+        bootState.ok = false;
+        bootErrors.push(`${stage}: ${msg}`);
+        console.error(`[studioc boot:${stage}]`, err);
+      }
+
+      let routerHandle: { destroy?: () => void } | null = null;
+      let integratorHandle: { destroy?: () => void } | null = null;
+      const loaderEl = document.getElementById('studio-loader');
+      const loaderStatus = document.getElementById('stl-status-text');
+      const retryBtn = document.getElementById('studio-loader-retry');
+
+      if (retryBtn) {
+        retryBtn.addEventListener('click', () => {
+          window.location.reload();
+        });
+      }
+
+      let loaderObserver: MutationObserver | null = null;
+      let slowBootTimer: number | null = null;
+
+      function clearLoaderTimers(): void {
+        if (slowBootTimer !== null) {
+          window.clearTimeout(slowBootTimer);
+          slowBootTimer = null;
+        }
+        if (loaderObserver) {
+          loaderObserver.disconnect();
+          loaderObserver = null;
+        }
+      }
+
+      function isLoaderVisible(): boolean {
+        return Boolean(
+          loaderEl &&
+            !loaderEl.hidden &&
+            !loaderEl.classList.contains('is-hidden')
+        );
+      }
+
+      if (loaderEl) {
+        loaderObserver = new MutationObserver(() => {
+          if (!isLoaderVisible()) {
+            loaderEl.setAttribute('aria-hidden', 'true');
+            loaderEl.setAttribute('aria-busy', 'false');
+            clearLoaderTimers();
+          }
+        });
+        loaderObserver.observe(loaderEl, {
+          attributes: true,
+          attributeFilter: ['hidden', 'class'],
+        });
+        slowBootTimer = window.setTimeout(() => {
+          if (isLoaderVisible()) {
+            if (loaderStatus) {
+              loaderStatus.textContent = 'Still loading Roblox Studio...';
+            }
+            if (retryBtn) {
+              retryBtn.hidden = false;
+            }
+          }
+        }, 20000);
+      }
+
+      try {
+        bootState.stage = 'ui';
+        bootStudioWasmUi();
+      } catch (err) {
+        recordBootError('ui', err);
+        clearLoaderTimers();
+        if (loaderEl) {
+          loaderEl.setAttribute('aria-busy', 'false');
+        }
+        if (loaderStatus) {
+          loaderStatus.textContent = 'Failed to start Roblox Studio.';
+        }
+        if (retryBtn) {
+          retryBtn.hidden = false;
+        }
+      }
+
+      try {
+        bootState.stage = 'router';
+        routerHandle = bootStudioRouter({ basePath: '/studioc' });
+      } catch (err) {
+        recordBootError('router', err);
+      }
+
+      void bootLuauVmBridge().catch((err) => {
+        recordBootError('luau', err);
+      });
+
+      void bootStudioIntegrator()
+        .then((handle) => {
+          if (bootState.disposed) {
+            handle?.destroy?.();
+            return;
+          }
+          integratorHandle = handle;
+        })
+        .catch((err) => {
+          recordBootError('integrator', err);
+        });
+
+      bootState.stage = bootState.ok ? 'booted' : 'degraded';
+
+      window.addEventListener('pageshow', (ev) => {
+        if (ev.persisted && bootState.disposed) {
+          window.location.reload();
+        }
+      });
+
+      window.addEventListener('pagehide', () => {
+        bootState.disposed = true;
+        clearLoaderTimers();
+        try {
+          routerHandle?.destroy?.();
+        } catch (_) {}
+        try {
+          integratorHandle?.destroy?.();
+        } catch (_) {}
+        routerHandle = null;
+        integratorHandle = null;
+      });
+    </script>
+  </body>
+</html>

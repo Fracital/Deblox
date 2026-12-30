@@ -1,0 +1,3016 @@
+---
+import '../styles/tokens.css';
+import '../styles/upstream/loading-overlay.css';
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Roblox Experience</title>
+    <style>
+      @font-face {
+        font-family: 'Builder Sans';
+        src: url('/rbx/cdn/content/fonts/BuilderSans-Regular.otf') format('opentype');
+        font-weight: 400;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'Builder Sans';
+        src: url('/rbx/cdn/content/fonts/BuilderSans-Medium.otf') format('opentype');
+        font-weight: 500;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'Builder Sans';
+        src: url('/rbx/cdn/content/fonts/BuilderSans-Bold.otf') format('opentype');
+        font-weight: 700;
+        font-style: normal;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'Builder Sans';
+        src: url('/rbx/cdn/content/fonts/BuilderSans-ExtraBold.otf') format('opentype');
+        font-weight: 800;
+        font-style: normal;
+        font-display: swap;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        overscroll-behavior: none;
+        background: #0a0c10;
+        color: #f7f7f8;
+      }
+
+      #play-frame-stage {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+        user-select: none;
+        -webkit-user-select: none;
+        background: #0a0c10;
+      }
+
+      #canvas.emscripten {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        border: 0;
+        outline: none;
+        background: #000;
+        cursor: none;
+        touch-action: none;
+      }
+
+      #canvas.emscripten[data-pointer-locked='true'] {
+        cursor: none !important;
+      }
+
+      #loading-overlay,
+      #play-loading-overlay {
+        cursor: default;
+      }
+
+      #loading-overlay[hidden],
+      .loading-error-panel[hidden],
+      #play-loading-overlay[hidden] {
+        display: none !important;
+      }
+
+      #loading-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 20;
+        display: grid;
+        place-items: center;
+        background: #272930;
+        color: #f7f7f8;
+      }
+
+      .loading-info-card {
+        width: min(calc(60vw - 28.8px), 560px);
+        max-width: calc(100vw - 48px);
+        padding: calc(var(--loading-icon-size) / 2 + 36px) 24px 36px;
+        background: rgba(32, 34, 39, 0.88);
+        overflow: visible;
+      }
+
+      #loading-experience-title {
+        display: block;
+        width: auto;
+        max-width: 100%;
+        white-space: normal;
+        overflow-wrap: break-word;
+        word-break: break-word;
+        overflow: visible;
+        text-wrap: balance;
+      }
+
+      .loading-status-spinner {
+        display: block;
+      }
+
+      #loading-cancel {
+        visibility: visible;
+        pointer-events: auto;
+        animation: none;
+      }
+
+      #play-loading-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 30;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        padding: 24px;
+        background: #14161b;
+        color: #f7f7f8;
+        text-align: center;
+      }
+
+      #play-loading-title {
+        margin: 0;
+        max-width: min(560px, calc(100vw - 48px));
+        font-size: 22px;
+        font-weight: 700;
+        line-height: 1.3;
+        white-space: normal;
+        overflow-wrap: break-word;
+      }
+
+      #play-loading-status {
+        max-width: min(560px, calc(100vw - 48px));
+        font-size: 13px;
+        color: #bdbebe;
+        white-space: normal;
+        overflow-wrap: break-word;
+      }
+
+      .rbx-play-progress-track {
+        width: min(320px, calc(100vw - 64px));
+        height: 4px;
+        border-radius: 999px;
+        overflow: hidden;
+        background: rgba(255, 255, 255, 0.16);
+      }
+
+      .rbx-play-progress-fill {
+        width: 15%;
+        height: 100%;
+        background: #335fff;
+        transition: width 0.25s ease;
+      }
+
+      .rbx-play-error-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        margin-top: 10px;
+      }
+
+      #play-frame-error-reconnect {
+        padding: 8px 18px;
+        border: 0;
+        border-radius: 8px;
+        background: #335fff;
+        color: #ffffff;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      #play-frame-error-reconnect:hover {
+        background: #274ee0;
+      }
+
+      #play-frame-error-leave {
+        padding: 8px 18px;
+        border: 0;
+        border-radius: 8px;
+        background: #f7f7f8;
+        color: #202227;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      #canvas {
+        position: relative;
+        z-index: 0;
+      }
+
+      #input-container {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: -100;
+        display: flex;
+        align-items: center;
+        box-sizing: border-box;
+      }
+
+      #input-textarea,
+      #input-input {
+        display: none;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: #ffffff;
+        caret-color: #ffffff;
+        resize: none;
+        box-sizing: border-box;
+        overflow: hidden;
+      }
+
+      html[data-studio-embed='true'] #loading-cancel,
+      html[data-studio-embed='true'] #loading-error-leave,
+      html[data-studio-embed='true'] #play-frame-error-leave {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="play-frame-stage">
+      <div id="input-container">
+        <textarea id="input-textarea" autocapitalize="off"></textarea>
+        <input id="input-input" autocapitalize="off" />
+      </div>
+      <div hidden aria-hidden="true">
+        <span id="server"></span>
+        <span id="proxyenabled"></span>
+      </div>
+
+      <canvas id="canvas" class="rbx-play-canvas emscripten" width="1280" height="720" tabindex="0"></canvas>
+
+      <div id="loading-overlay">
+        <div class="loading-background">
+          <img id="loading-background-image" alt="" />
+        </div>
+        <div class="loading-dark-gradient"></div>
+        <div class="loading-info-card">
+          <div id="loading-icon-shell">
+            <img id="loading-experience-icon" alt="" />
+          </div>
+          <h1 id="loading-experience-title">Joining experience</h1>
+          <div class="loading-creator-line">
+            <span id="loading-experience-creator"></span>
+            <span id="loading-verified-badge" hidden></span>
+          </div>
+        </div>
+        <div id="status"></div>
+        <div class="loading-status-spinner"></div>
+        <button id="loading-cancel" type="button" aria-label="Cancel"></button>
+        <div class="loading-error-panel" hidden>
+          <div class="loading-error-header">
+            <h2 id="loading-error-title">Error</h2>
+          </div>
+          <div class="loading-error-divider"></div>
+          <div class="loading-error-body">
+            <div class="loading-error-copy">
+              <p id="loading-error-message"></p>
+              <p id="loading-error-code"></p>
+            </div>
+            <button id="loading-error-leave" type="button">Leave</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="play-loading-overlay" hidden>
+        <div class="loading-status-spinner" style="position:static"></div>
+        <h2 id="play-loading-title">Joining experience</h2>
+        <div id="play-loading-status">Starting engine...</div>
+        <div class="rbx-play-progress-track">
+          <div id="play-progress-fill" class="rbx-play-progress-fill"></div>
+        </div>
+        <div class="rbx-play-error-actions">
+          <button id="play-frame-error-reconnect" type="button" hidden>Reconnect</button>
+          <button id="play-frame-error-leave" type="button" hidden>Leave</button>
+        </div>
+      </div>
+
+      <div id="rbx-vc-audio-sink" hidden aria-hidden="true"></div>
+    </div>
+
+    <script is:inline>
+      (() => {
+        'use strict';
+
+        const PLAYTEST_FLAG_OVERRIDES = {
+          FFlagEnablePlaytestModeUnibar2: 'False',
+          FFlagEnablePlaytestModeUnibar: 'False',
+          FIntUnpublishedPlaytestModeTooltipDisplayLimit: '0',
+          FFlagPlaytestModeDismissTooltip: 'True',
+          FFlagPlaytestModeTooltipExcludeBuildMode: 'True',
+          FFlagBuildExperienceSinglePlaytestCard: 'False',
+          FFlagBuildExperiencePlaytestCardPublishCta: 'False',
+          FFlagConnectionRelaunchBuildPlaytest: 'False',
+          FFlagIsSquadEnabledAMP4: 'False',
+          FFlagEnableSquadLobbyBanners: 'False',
+          FFlagIsSquadLobbySessionEnabled: 'False',
+          FFlagLuaAppEnablePlaySquadButton3: 'False',
+          FFlagLuaAppUnifiedPlayButtonSquadMenuDirection: 'False',
+          FFlagAppChatInExpConnectIconEnableSquadIndicator2: 'False',
+          FFlagAppChatAddConnectUnibarForActiveSquad: 'False',
+          FFlagAppChatDisableSquadButtonIfOSANotAcknowledged: 'False',
+          FFlagAppChatEnableSquadPromptFocusFixes: 'False',
+          FFlagAppChatNewSquadJoinButtonLookIconless: 'False',
+          FFlagAppChatSquadButtonColorUpdate: 'False',
+          FFlagAppChatSquadButtonHideGamepadIconOnTvRemote: 'False',
+          FFlagAppChatSquadJoinButtonOSA1: 'False',
+          FFlagAppChatSquadJoinButtonU13OSA1: 'False',
+          FFlagIsSquadCoordinationExperienceJoinExperimentExposureEnabled: 'False',
+          FFlagEnableSquadTopBannerWideMode: 'False',
+          FFlagEnableScheduledSquads6: 'False',
+          FFlagEnableScheduledSquads3: 'False',
+          FFlagEnableV2SquadJoinButton: 'False',
+          FFlagEnableV2SquadJoinButton2: 'False',
+          FFlagEnableDialogAfterSquadJoin1: 'False',
+          FFlagEnableRecordSquadExperienceInviteChanges: 'False',
+          FFlagEnableSquadDeeplinkWithChatId: 'False',
+          FFlagEnableSquadJoinButtonSelectable: 'False',
+          FFlagEnableSquadJoinButtonShortcut: 'False',
+          FFlagEnableSquadCoplayAnalytic: 'False',
+          FFlagEnableSquadCoplayDependencyArray: 'False',
+          FFlagEnableSquadPromptAnalytics: 'False',
+          FFlagEnableSquadPageChatBadgeFix: 'False',
+          FFlagEnableSquadRegroupExperimentationSmallScreenFix: 'False',
+          FFlagEnableSquadRegroupServerCapacityCheck: 'False',
+          FFlagEnableSquadUserCardHoverFix: 'False',
+          FFlagSquadAppChatRTNFixWithSquadMainFlag: 'False',
+          FFlagSquadDisableJoinButtonSameInstance: 'False',
+          FFlagSquadExperienceInviteRetryAfter2: 'False',
+          FFlagSquadStartedCardBgFixEnabled: 'False',
+          FFlagSquadThirdPartySettingsChangesEnabled2: 'False',
+          FFlagSquadsPresenceStoreMigration: 'False',
+          FFlagSquadsUseProfileFrameThumbnail: 'False',
+          FFlagRenderSquadLobbyOnlyWhenVisible: 'False',
+          FFlagLeaveSquadIfChatDisabled: 'False',
+          FFlagEmptySquadIdReinviteCheckEnabled: 'False',
+          FFlagDisallowSquadLobbyBannersInlineButtons: 'False',
+          FFlagDismissSquadNudgeToast: 'False',
+          FFlagAddSnoozeSupportForSquadNudgeToasts: 'False',
+          FFlagEnablePartyCoordinationUiChanges3: 'False',
+          FFlagPartyCoordinationUIExposureEnabled: 'False',
+          FFlagPartyFormationCreateUserExposureEnabled: 'False',
+          FFlagEnablePartyQuickStartButton3: 'False',
+          FFlagEnablePartyQuickStartChanges2: 'False',
+          FFlagEnablePartyQuickStartExperimentation2: 'False',
+          FFlagEnablePartyInviteChangesExperimentation5: 'False',
+          FFlagEnableNewPartyInviteChanges10: 'False',
+          FFlagEnablePartyNudgeAfterJoin2: 'False',
+          FFlagEnablePartyNudgeNotification3: 'False',
+          FFlagEnablePartyPageCarouselExperimentation: 'False',
+          FFlagEnablePartyPageCarouselExperimentation4: 'False',
+          FFlagPartySocialCarouselChangesEnabled: 'False',
+          FFlagEnableArgoPartyExperimentation7: 'False',
+          FFlagForceEnableArgoPartyChanges7: 'False',
+          FFlagEnablePlayerPartyId3: 'False',
+          FFlagEnableGameJoinParamsPartyId3: 'False',
+          DFFlagEnablePartyDevAPI4: 'False',
+          FFlagVoiceEnabledForPartyIfUserEligible: 'False',
+          FFlagVoiceEnabledForPartyIfUserEligibleClient: 'False',
+          FFlagEnablePartyVoiceOnlyForEligibleUsers: 'False',
+          FFlagEnablePartyVoiceOnlyForUnfilteredThreads: 'False',
+          FFlagEnablePartyVoiceVolume2: 'False',
+          FFlagEnablePartyVoiceVolumeOnlyWhenInEligibleParty: 'False',
+          FFlagJoinCrossExpVoiceWithPartyId: 'False',
+          FFlagIntroduceTopBannerPartyStates3: 'False',
+          FFlagEnableDisconnectPartyVoiceIfNeeded: 'False',
+          FFlagPCGDKPartyVoiceEnabled: 'False',
+          FFlagLuaAppEnablePartySurfaceForFetchSearchLandingPage: 'False',
+          FFlagEnableFriendsLandingChallengeInterceptor: 'False',
+          FFlagGateEducationalPopupVisibilityViaGUAC: 'False',
+          FFlagEnableVoiceDefaultChannel: 'True',
+          FFlagEnableVoiceDefaultServerScript: 'True',
+          FFlagEnableSeamlessVoiceFeature: 'True',
+          FFlagEnableSeamlessVoiceUX2: 'True',
+          FFlagEnableInExpVoiceUpsell8: 'False',
+          FFlagEnableInExpPhoneVoiceUpsellEntrypoints2: 'False',
+          DFFlagVoiceChat4: 'True',
+          DFFlagVoiceChatEnablePlatformMuting2: 'True',
+          DFFlagAvatarChatServiceEnableVoiceEnabledV1: 'True',
+          DFFlagAvatarChatServiceUserPermissionsAudioEligible: 'True',
+          DFFlagAvatarChatServiceUserPermissionsAudioOptIn: 'True',
+          FFlagReplaceJoinVoiceIconToMuted: 'False',
+          DFIntDebugFRMQualityLevelOverride: '21',
+          DFFlagTextureQualityOverrideEnabled: 'True',
+          DFIntTextureQualityOverride: '3',
+          DFFlagSkipHighResolutiontextureMipsOnLowMemoryDevices2: 'False',
+          FIntRenderMaxTextureSize: '4096',
+          FFlagAutomaticDRSDisableHighDPIFramebufferHalving4: 'True',
+          FFlagAutomaticDRSEnableLowDPI: 'False',
+          FFlagAutomaticDRSUseGpuTime2: 'False',
+          FFlagAutomaticDRS4: 'False',
+        };
+
+        const qs = new URLSearchParams(window.location.search);
+        const isStudioEmbed = qs.get('embed') === 'studio';
+        const rawStudioMode = (qs.get('studioMode') || qs.get('mode') || 'play').trim();
+        let studioMode =
+          rawStudioMode === 'playHere' || rawStudioMode === 'run' ? rawStudioMode : 'play';
+        if (isStudioEmbed) {
+          document.documentElement.dataset.studioEmbed = 'true';
+          document.documentElement.dataset.studioMode = studioMode;
+        }
+        const placeIdStr = qs.get('placeId') || '1818';
+        const numericPlaceId = Number(placeIdStr) > 0 ? Number(placeIdStr) : 1818;
+        if (String(qs.get('placeId') || '') !== String(numericPlaceId)) {
+          // WasmLoader.js reads placeId directly from window.location.search;
+          // normalize missing/zero values before the engine boots so it never exits
+          // with "[LIFECYCLE] no startup place id; exiting".
+          try {
+            const normUrl = new URL(window.location.href);
+            normUrl.searchParams.set('placeId', String(numericPlaceId));
+            window.history.replaceState(null, '', normUrl.href);
+          } catch {
+            // ignore history restriction
+          }
+        }
+        let roomIdStr = qs.get('roomId') || `local-room-${numericPlaceId}`;
+        let ticketStr = qs.get('ticket') || 'local-ticket';
+        const hasExplicitWtUrl = Boolean(qs.get('wtRelayUrl'));
+        const needsRoomBootstrap =
+          !hasExplicitWtUrl &&
+          (!qs.get('ticket') ||
+            ticketStr === 'local-ticket' ||
+            /^(studio-|local-room-)/.test(roomIdStr));
+        const tabInstanceId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+        const studioLiveChan = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('rbx-studio-live') : null;
+        let studioBridgeSeq = 0;
+        function buildStudioEnvelope(type, extra) {
+          const env = {
+            bus: 'rbx-studio-live',
+            instanceId: tabInstanceId,
+            seq: ++studioBridgeSeq,
+            type,
+            placeId: String(numericPlaceId),
+            mode: studioMode,
+            studioEmbed: isStudioEmbed,
+          };
+          if (/^[0-9a-f]{16}$/i.test(roomIdStr)) {
+            env.roomId = roomIdStr;
+          }
+          return Object.assign(env, extra || {});
+        }
+        function postToStudio(type, extra) {
+          const payload = buildStudioEnvelope(type, extra);
+          if (isStudioEmbed && window.parent && window.parent !== window) {
+            try {
+              window.parent.postMessage(payload, window.location.origin);
+            } catch {
+              // ignore
+            }
+            return;
+          }
+          if (studioLiveChan) {
+            try {
+              studioLiveChan.postMessage(payload);
+            } catch {
+              // ignore
+            }
+          }
+        }
+        function emitLiveBridge(type, extra) {
+          const payload = buildStudioEnvelope(type, extra);
+          if (isStudioEmbed && window.parent && window.parent !== window) {
+            try {
+              window.parent.postMessage(payload, window.location.origin);
+            } catch {
+              // ignore
+            }
+            return;
+          }
+          if (studioLiveChan) {
+            try {
+              studioLiveChan.postMessage(payload);
+            } catch {
+              // ignore
+            }
+          }
+        }
+
+        // Real-time player transform and dynamic part bridge (30Hz throttle, change-only).
+        const LIVE_SYNC_MIN_MS = 33;
+        const LIVE_POLL_ACTIVE_MS = 100;
+        const LIVE_POLL_IDLE_MS = 250;
+        const LIVE_POLL_BACKOFF_AFTER_MS = 2000;
+        let lastLivePlayersSig = '';
+        let lastLiveDynPartsSig = '';
+        let lastLivePlayerEmitMs = 0;
+        let lastLiveDynEmitMs = 0;
+        let lastLiveChangeMs = 0;
+        let lastDirectPushMs = 0;
+        let pendingLivePlayers = null;
+        let pendingLiveDynParts = null;
+        let livePlayerFlushTimer = 0;
+        let liveDynFlushTimer = 0;
+        let livePumpTimer = 0;
+        let livePumpInFlight = false;
+        const PEER_STALE_MS = 10000;
+        let liveLocalPlayerState = null;
+        const livePeerPlayerStates = new Map();
+        const livePeerLastSeenMs = new Map();
+
+        function roundCoord(val) {
+          const n = Number(val);
+          if (!Number.isFinite(n)) return 0;
+          return Math.round(n * 1000) / 1000;
+        }
+        function normalizeBridgePlayer(p) {
+          if (!p || typeof p !== 'object') return null;
+          const out = {
+            userId: Number(p.userId ?? p.accountId ?? 0) || 0,
+            username: String(p.username ?? p.label ?? '').slice(0, 64),
+            x: roundCoord(p.x),
+            y: roundCoord(p.y),
+            z: roundCoord(p.z),
+            equippedTool: String(p.equippedTool ?? ''),
+          };
+          if (p.yaw !== undefined && Number.isFinite(Number(p.yaw))) {
+            out.yaw = roundCoord(p.yaw);
+          }
+          if (p.pose !== undefined && typeof p.pose === 'string') {
+            out.pose = p.pose.slice(0, 32);
+          }
+          if (p.sessionId !== undefined && Number.isFinite(Number(p.sessionId))) {
+            out.sessionId = Number(p.sessionId);
+          }
+          if (p.slot !== undefined && Number.isFinite(Number(p.slot))) {
+            out.slot = Number(p.slot);
+          }
+          if (p.walkPhase !== undefined && Number.isFinite(Number(p.walkPhase))) {
+            out.walkPhase = Number(p.walkPhase);
+          }
+          if (p.moving !== undefined) {
+            out.moving = Boolean(p.moving);
+          }
+          if (p.forceField !== undefined) {
+            out.forceField = Boolean(p.forceField);
+          }
+          if (p.swordSwing !== undefined) {
+            out.swordSwing = Boolean(p.swordSwing);
+          }
+          if (p.health !== undefined && Number.isFinite(Number(p.health))) {
+            out.health = Number(p.health);
+          }
+          return out;
+        }
+        function computePlayersSig(list) {
+          let sig = '';
+          for (let i = 0; i < list.length; i++) {
+            const p = list[i];
+            sig += `${p.userId}|${p.username}|${p.x}|${p.y}|${p.z}|${p.yaw ?? ''}|${p.pose ?? ''}|${p.walkPhase ?? ''}|${p.moving ? 1 : 0}|${p.forceField ? 1 : 0}|${p.swordSwing ? 1 : 0}|${p.health ?? ''}|${p.equippedTool};`;
+          }
+          return sig;
+        }
+        function computeDynPartsSig(list) {
+          let sig = '';
+          for (let i = 0; i < list.length; i++) {
+            const d = list[i];
+            if (!d || typeof d !== 'object') continue;
+            const rgb = Array.isArray(d.rgb) ? d.rgb.join(',') : `${d.r ?? ''},${d.g ?? ''},${d.b ?? ''}`;
+            sig += `${d.id}|${d.name ?? ''}|${roundCoord(d.x)}|${roundCoord(d.y)}|${roundCoord(d.z)}|${roundCoord(d.sx)}|${roundCoord(d.sy)}|${roundCoord(d.sz)}|${roundCoord(d.yaw)}|${roundCoord(d.transparency)}|${rgb}|${d.anchored ? 1 : 0}|${d.canCollide ? 1 : 0}|${d.shape ?? ''}|${d.material ?? ''};`;
+          }
+          return sig;
+        }
+        function flushLivePlayerState() {
+          livePlayerFlushTimer = 0;
+          if (!pendingLivePlayers) return;
+          const players = pendingLivePlayers;
+          pendingLivePlayers = null;
+          const sig = computePlayersSig(players);
+          if (sig === lastLivePlayersSig) return;
+          lastLivePlayersSig = sig;
+          const now = performance.now();
+          lastLivePlayerEmitMs = now;
+          lastLiveChangeMs = now;
+          emitLiveBridge('live_player_state', {
+            players,
+            ts: Date.now(),
+          });
+        }
+        function queueLivePlayerState(rawPlayers, isDirectPush) {
+          if (exited || !Array.isArray(rawPlayers)) return;
+          const normalized = [];
+          for (let i = 0; i < rawPlayers.length; i++) {
+            const np = normalizeBridgePlayer(rawPlayers[i]);
+            if (np) normalized.push(np);
+          }
+          const sig = computePlayersSig(normalized);
+          if (sig === lastLivePlayersSig && !pendingLivePlayers) return;
+          if (isDirectPush) {
+            lastDirectPushMs = performance.now();
+          }
+          pendingLivePlayers = normalized;
+          const elapsed = performance.now() - lastLivePlayerEmitMs;
+          if (elapsed >= LIVE_SYNC_MIN_MS) {
+            if (livePlayerFlushTimer) {
+              window.clearTimeout(livePlayerFlushTimer);
+              livePlayerFlushTimer = 0;
+            }
+            flushLivePlayerState();
+          } else if (!livePlayerFlushTimer) {
+            livePlayerFlushTimer = window.setTimeout(flushLivePlayerState, Math.max(1, Math.ceil(LIVE_SYNC_MIN_MS - elapsed)));
+          }
+        }
+        function flushLiveRoomDelta() {
+          liveDynFlushTimer = 0;
+          if (!pendingLiveDynParts) return;
+          const dynParts = pendingLiveDynParts;
+          pendingLiveDynParts = null;
+          const sig = computeDynPartsSig(dynParts);
+          if (sig === lastLiveDynPartsSig) return;
+          lastLiveDynPartsSig = sig;
+          const now = performance.now();
+          lastLiveDynEmitMs = now;
+          lastLiveChangeMs = now;
+          emitLiveBridge('live_room_delta', {
+            dynParts,
+            ts: Date.now(),
+          });
+        }
+        function queueLiveRoomDelta(rawDynParts, isDirectPush) {
+          if (exited || !Array.isArray(rawDynParts)) return;
+          const sig = computeDynPartsSig(rawDynParts);
+          if (sig === lastLiveDynPartsSig && !pendingLiveDynParts) return;
+          if (isDirectPush) {
+            lastDirectPushMs = performance.now();
+          }
+          pendingLiveDynParts = rawDynParts;
+          const elapsed = performance.now() - lastLiveDynEmitMs;
+          if (elapsed >= LIVE_SYNC_MIN_MS) {
+            if (liveDynFlushTimer) {
+              window.clearTimeout(liveDynFlushTimer);
+              liveDynFlushTimer = 0;
+            }
+            flushLiveRoomDelta();
+          } else if (!liveDynFlushTimer) {
+            liveDynFlushTimer = window.setTimeout(flushLiveRoomDelta, Math.max(1, Math.ceil(LIVE_SYNC_MIN_MS - elapsed)));
+          }
+        }
+        function pruneStalePeers() {
+          const cutoff = Date.now() - PEER_STALE_MS;
+          for (const [peerId, seenMs] of livePeerLastSeenMs.entries()) {
+            if (seenMs < cutoff) {
+              livePeerLastSeenMs.delete(peerId);
+              livePeerPlayerStates.delete(peerId);
+            }
+          }
+        }
+        function pruneDepartedPeers(serverPlayers) {
+          if (!Array.isArray(serverPlayers) || livePeerPlayerStates.size === 0) return;
+          const activeIds = new Set();
+          const activeNames = new Set();
+          for (let i = 0; i < serverPlayers.length; i++) {
+            const p = serverPlayers[i];
+            if (!p || typeof p !== 'object') continue;
+            const uid = Number(p.userId ?? p.accountId ?? 0);
+            if (uid) activeIds.add(String(uid));
+            const sid = p.sessionId !== undefined ? Number(p.sessionId) : 0;
+            if (sid) activeIds.add(String(sid));
+            const uname = String(p.username ?? p.label ?? '').trim();
+            if (uname) activeNames.add(uname);
+          }
+          for (const [peerId, peer] of livePeerPlayerStates.entries()) {
+            const peerUid = peer && peer.userId ? String(peer.userId) : '';
+            const peerSid = peer && peer.sessionId !== undefined ? String(peer.sessionId) : '';
+            const peerName = peer && peer.username ? String(peer.username).trim() : '';
+            const alive =
+              activeIds.has(peerId) ||
+              activeNames.has(peerId) ||
+              (peerUid && activeIds.has(peerUid)) ||
+              (peerSid && activeIds.has(peerSid)) ||
+              (peerName && activeNames.has(peerName));
+            if (!alive) {
+              livePeerPlayerStates.delete(peerId);
+              livePeerLastSeenMs.delete(peerId);
+            }
+          }
+        }
+        function mergeAndEmitDirectPlayers() {
+          pruneStalePeers();
+          const merged = [];
+          if (liveLocalPlayerState) merged.push(liveLocalPlayerState);
+          for (const peer of livePeerPlayerStates.values()) {
+            merged.push(peer);
+          }
+          if (merged.length > 0) queueLivePlayerState(merged, true);
+        }
+        window.__rbxEmitPlayerState = (playerOrList) => {
+          if (!playerOrList) return;
+          if (Array.isArray(playerOrList)) {
+            queueLivePlayerState(playerOrList, true);
+            return;
+          }
+          if (typeof playerOrList === 'object') {
+            const np = normalizeBridgePlayer(playerOrList);
+            if (!np) return;
+            const localUid = Number(activeUser.userId || 0) || 0;
+            if (!np.userId && localUid) np.userId = localUid;
+            if (!np.username) np.username = activeUser.username || 'Player';
+            liveLocalPlayerState = np;
+            mergeAndEmitDirectPlayers();
+          }
+        };
+        window.__rbxEmitPeerState = (peerId, state) => {
+          if (!peerId) return;
+          const key = String(peerId);
+          if (!state || typeof state !== 'object') {
+            livePeerPlayerStates.delete(key);
+            livePeerLastSeenMs.delete(key);
+            mergeAndEmitDirectPlayers();
+            return;
+          }
+          const np = normalizeBridgePlayer(state);
+          if (!np) return;
+          if (!np.username) np.username = key.slice(0, 64);
+          livePeerPlayerStates.set(key, np);
+          livePeerLastSeenMs.set(key, Date.now());
+          mergeAndEmitDirectPlayers();
+        };
+        window.__rbxEmitRoomDelta = (dynParts) => {
+          if (Array.isArray(dynParts)) queueLiveRoomDelta(dynParts, true);
+        };
+        function stopLiveTelemetryPump() {
+          if (livePumpTimer) {
+            window.clearTimeout(livePumpTimer);
+            livePumpTimer = 0;
+          }
+          if (livePlayerFlushTimer) {
+            window.clearTimeout(livePlayerFlushTimer);
+            livePlayerFlushTimer = 0;
+          }
+          if (liveDynFlushTimer) {
+            window.clearTimeout(liveDynFlushTimer);
+            liveDynFlushTimer = 0;
+          }
+        }
+        function postStudioStage(stage, extra) {
+          postToStudio('play_frame_stage', Object.assign({ stage }, extra || {}));
+        }
+        postStudioStage('booting');
+        const expTitle = qs.get('title') || 'Joining experience';
+        const expCreator = qs.get('creator') || '';
+        const iconUrl = qs.get('iconUrl') || '';
+        const bgUrl = qs.get('bgUrl') || '';
+        const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        let defaultWsUrl = `${proto}//${window.location.host}/rcc/rooms/${encodeURIComponent(roomIdStr)}/ws?ticket=${encodeURIComponent(ticketStr)}`;
+        let defaultWtUrl = `${proto}//${window.location.host}/wt-relay?room=${encodeURIComponent(roomIdStr)}&ticket=${encodeURIComponent(ticketStr)}`;
+        let wsRelayUrl = qs.get('wsRelayUrl') || defaultWsUrl;
+        let wtRelayUrl = qs.get('wtRelayUrl') || defaultWtUrl;
+
+        const playStage = document.getElementById('play-frame-stage');
+        const playCanvas = document.getElementById('canvas');
+        const MAX_CANVAS_DPR = 2;
+        let desiredCanvasWidth = 0;
+        let desiredCanvasHeight = 0;
+        let lastEmittedDpr = 0;
+        let lastEmittedCanvasW = 0;
+        let lastEmittedCanvasH = 0;
+        let canvasResizeRaf = 0;
+        const syncCanvasBackingStore = () => {
+          if (!(playCanvas instanceof HTMLCanvasElement)) return;
+          const target = playStage || playCanvas;
+          const rect = target.getBoundingClientRect();
+          if (rect.width < 1 || rect.height < 1) return;
+          const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 1), MAX_CANVAS_DPR);
+          const nextW = Math.max(1, Math.round(rect.width * dpr));
+          const nextH = Math.max(1, Math.round(rect.height * dpr));
+          desiredCanvasWidth = nextW;
+          desiredCanvasHeight = nextH;
+          if (playCanvas.style.width !== '100%') playCanvas.style.width = '100%';
+          if (playCanvas.style.height !== '100%') playCanvas.style.height = '100%';
+          if (playCanvas.width !== nextW || playCanvas.height !== nextH) {
+            playCanvas.width = nextW;
+            playCanvas.height = nextH;
+          }
+          if (
+            dpr !== lastEmittedDpr ||
+            nextW !== lastEmittedCanvasW ||
+            nextH !== lastEmittedCanvasH
+          ) {
+            lastEmittedDpr = dpr;
+            lastEmittedCanvasW = nextW;
+            lastEmittedCanvasH = nextH;
+            postStudioStage('display_metrics', {
+              dpr,
+              canvasW: nextW,
+              canvasH: nextH,
+              drsDisabled: true,
+            });
+          }
+        };
+        const scheduleCanvasBackingStoreSync = () => {
+          if (canvasResizeRaf) return;
+          canvasResizeRaf = window.requestAnimationFrame(() => {
+            canvasResizeRaf = 0;
+            syncCanvasBackingStore();
+          });
+        };
+        syncCanvasBackingStore();
+        let canvasResizeObserver = null;
+        if (typeof ResizeObserver !== 'undefined' && playStage) {
+          canvasResizeObserver = new ResizeObserver(() => {
+            scheduleCanvasBackingStoreSync();
+          });
+          canvasResizeObserver.observe(playStage);
+        }
+        let canvasAttrObserver = null;
+        if (typeof MutationObserver !== 'undefined' && playCanvas instanceof HTMLCanvasElement) {
+          // Guard against Emscripten resetting #canvas back to 1280x720 on boot.
+          canvasAttrObserver = new MutationObserver(() => {
+            if (
+              desiredCanvasWidth > 0 &&
+              desiredCanvasHeight > 0 &&
+              (playCanvas.width !== desiredCanvasWidth ||
+                playCanvas.height !== desiredCanvasHeight ||
+                playCanvas.style.width !== '100%' ||
+                playCanvas.style.height !== '100%')
+            ) {
+              scheduleCanvasBackingStoreSync();
+            }
+          });
+          canvasAttrObserver.observe(playCanvas, {
+            attributes: true,
+            attributeFilter: ['width', 'height', 'style'],
+          });
+        }
+        window.addEventListener('resize', scheduleCanvasBackingStoreSync);
+        const playLoadingOverlay = document.getElementById('play-loading-overlay');
+        const playLoadingTitle = document.getElementById('play-loading-title');
+        const playLoadingStatus = document.getElementById('play-loading-status');
+        const playProgressFill = document.getElementById('play-progress-fill');
+        const playLeaveBtn = document.getElementById('play-frame-error-leave');
+        const playReconnectBtn = document.getElementById('play-frame-error-reconnect');
+        const wasmTitle = document.getElementById('loading-experience-title');
+        const wasmCreator = document.getElementById('loading-experience-creator');
+        const wasmIcon = document.getElementById('loading-experience-icon');
+        const wasmIconShell = document.getElementById('loading-icon-shell');
+        const wasmBg = document.getElementById('loading-background-image');
+
+        if (playLoadingTitle) playLoadingTitle.textContent = expTitle;
+        if (wasmTitle) wasmTitle.textContent = expTitle;
+        if (wasmCreator) wasmCreator.textContent = expCreator;
+        if (iconUrl && wasmIcon instanceof HTMLImageElement) {
+          wasmIcon.src = iconUrl;
+          wasmIcon.onload = () => wasmIconShell?.classList.add('loading-image-ready');
+        }
+        if (bgUrl && wasmBg instanceof HTMLImageElement) {
+          wasmBg.src = bgUrl;
+          wasmBg.onload = () => wasmBg.parentElement?.classList.add('loading-image-ready');
+        }
+
+        // Real signed-in identity (seeded from query params, refreshed from /roblox/account/session)
+        let activeUser = {
+          userId: Number(qs.get('userId') || 0) || 0,
+          username: qs.get('username') || 'Guest',
+          displayName: qs.get('displayName') || qs.get('username') || 'Guest',
+        };
+        let exited = false;
+        let activePlayWs = null;
+        let autoRejoinInFlight = false;
+        const AUTO_REJOIN_KEY = `rbx_auto_rejoin_${roomIdStr}`;
+
+        function readAutoRejoinState() {
+          try {
+            const raw = sessionStorage.getItem(AUTO_REJOIN_KEY);
+            if (!raw) return { count: 0, ts: 0 };
+            const parsed = JSON.parse(raw);
+            if (!parsed || Date.now() - Number(parsed.ts || 0) > 15000) return { count: 0, ts: 0 };
+            return { count: Number(parsed.count || 0), ts: Number(parsed.ts || 0) };
+          } catch {
+            return { count: 0, ts: 0 };
+          }
+        }
+
+        function recordAutoRejoinAttempt() {
+          const cur = readAutoRejoinState();
+          const next = { count: cur.count + 1, ts: Date.now() };
+          try {
+            sessionStorage.setItem(AUTO_REJOIN_KEY, JSON.stringify(next));
+          } catch {
+            // ignore storage errors
+          }
+          return next.count;
+        }
+
+        function showRecoveryFallback(title, message, reasonCode) {
+          const wasmOverlay = document.getElementById('loading-overlay');
+          if (wasmOverlay) wasmOverlay.hidden = true;
+          if (playLoadingOverlay) playLoadingOverlay.hidden = false;
+          if (playLoadingTitle) playLoadingTitle.textContent = title || 'Connection interrupted';
+          if (playLoadingStatus) {
+            playLoadingStatus.textContent = message || 'Click Reconnect to rejoin this experience.';
+          }
+          if (playReconnectBtn) playReconnectBtn.hidden = false;
+          if (playLeaveBtn && !isStudioEmbed) playLeaveBtn.hidden = false;
+          postStudioStage('error', { reason: reasonCode || 'crash', detail: message || title || 'recovery_fallback' });
+          reportCrashToParent(reasonCode || 'crash', message || title || 'recovery_fallback');
+        }
+
+        function reportCrashToParent(reason, detail) {
+          try {
+            window.parent?.postMessage(
+              {
+                source: 'rbx-play-frame',
+                type: 'crash',
+                reason: String(reason || 'crash'),
+                detail: String(detail || ''),
+                roomId: roomIdStr,
+                placeId: numericPlaceId,
+              },
+              window.location.origin,
+            );
+          } catch {
+            // ignore
+          }
+        }
+
+        function resetAutoRejoinState() {
+          try {
+            sessionStorage.removeItem(AUTO_REJOIN_KEY);
+          } catch {
+            // ignore
+          }
+        }
+
+        async function triggerAutoRejoin(reason, reasonCode) {
+          if (exited || autoRejoinInFlight) return;
+          const state = readAutoRejoinState();
+          if (state.count >= 5) {
+            showRecoveryFallback(
+              'Connection interrupted',
+              reason || 'Automatic reconnect reached its retry limit. Click Reconnect to try again.',
+              reasonCode || 'retry_exhausted',
+            );
+            return;
+          }
+          autoRejoinInFlight = true;
+          const attempt = recordAutoRejoinAttempt();
+          postStudioStage('recovering', { reason: reasonCode || 'recovering', attempt });
+          reportCrashToParent(reasonCode || 'recovering', `${reason || 'Reconnecting...'} (attempt ${attempt}/5)`);
+          const wasmOverlay = document.getElementById('loading-overlay');
+          const statusEl = document.getElementById('status');
+          if (wasmOverlay) wasmOverlay.hidden = false;
+          if (statusEl) statusEl.textContent = `${reason || 'Reconnecting...'} (attempt ${attempt}/5)`;
+          if (playLoadingOverlay) playLoadingOverlay.hidden = true;
+          if (playReconnectBtn) playReconnectBtn.hidden = true;
+
+          const deadline = Date.now() + 15000;
+          let healthy = false;
+          while (!exited && Date.now() < deadline) {
+            try {
+              const r = await origFetch('/health', { cache: 'no-store' });
+              if (r.ok) {
+                healthy = true;
+                break;
+              }
+            } catch {
+              // retry until deadline
+            }
+            await new Promise((res) => window.setTimeout(res, 250));
+          }
+          if (exited) return;
+          if (!healthy) {
+            autoRejoinInFlight = false;
+            showRecoveryFallback(
+              'Unable to reconnect',
+              reason || 'Server did not respond in time. Click Reconnect to try again.',
+              reasonCode || 'health_timeout',
+            );
+            return;
+          }
+          const nextUrl = new URL(window.location.href);
+          nextUrl.searchParams.set('resume', '1');
+          nextUrl.searchParams.delete('wtRelayUrl');
+          if (!/^[0-9a-f]{16}$/i.test(roomIdStr)) {
+            nextUrl.searchParams.delete('roomId');
+          }
+          nextUrl.searchParams.delete('ticket');
+          window.location.replace(nextUrl.href);
+        }
+
+        window.addEventListener('rbx-server-restart-reconnect', () => {
+          void triggerAutoRejoin('Server restarting, reconnecting...');
+        });
+
+        const prevEngineLoadingStatus = window.__onEngineLoadingStatus;
+        window.__onEngineLoadingStatus = (ev) => {
+          if (typeof prevEngineLoadingStatus === 'function') {
+            try {
+              prevEngineLoadingStatus(ev);
+            } catch {
+              // ignore
+            }
+          }
+          if (!ev || exited) return;
+          const msg = String(ev.message || ev.detail || ev.code || '');
+          if (
+            ev.kind === 'failure' ||
+            /(?:Error Code:\s*|error\s*)(277|274|261|260)\b/i.test(msg) ||
+            /Failed to start network client|relay connection closed|Error while streaming data/i.test(msg)
+          ) {
+            void triggerAutoRejoin('Server restarting, reconnecting...', 'disconnect');
+          }
+        };
+
+        const origConsoleError = console.error.bind(console);
+        console.error = (...args) => {
+          origConsoleError(...args);
+          if (exited || autoRejoinInFlight) return;
+          const joined = args.map((a) => String(a ?? '')).join(' ');
+          if (/Failed to start network client|Error Code:\s*(277|274|261|260)|relay connection closed|Error while streaming data/i.test(joined)) {
+            void triggerAutoRejoin('Server restarting, reconnecting...', 'disconnect');
+          }
+        };
+
+        function setProgress(pct, msg) {
+          if (playProgressFill) {
+            playProgressFill.style.width = `${Math.max(5, Math.min(100, pct))}%`;
+          }
+          if (playLoadingStatus) {
+            playLoadingStatus.textContent = msg;
+          }
+        }
+
+        function notifyParentExit(reason, detail) {
+          if (exited) return;
+          exited = true;
+          stopLiveTelemetryPump();
+          postStudioStage('exit', { reason: reason || 'exit' });
+          try {
+            if (typeof detachParentListeners === 'function') detachParentListeners();
+          } catch {
+            // ignore
+          }
+          try {
+            if (document.pointerLockElement) document.exitPointerLock?.();
+          } catch {
+            // ignore
+          }
+          try {
+            if (document.fullscreenElement) {
+              Promise.resolve(document.exitFullscreen?.()).catch(() => {});
+            }
+          } catch {
+            // ignore
+          }
+          if (activePlayWs) {
+            try {
+              activePlayWs.close(1000, reason || 'exit');
+            } catch {
+              // ignore
+            }
+            activePlayWs = null;
+          }
+          try {
+            window.parent?.postMessage(
+              { source: 'rbx-play-frame', type: 'exit', reason: reason || 'exit', detail: detail || null },
+              window.location.origin,
+            );
+          } catch {
+            // ignore
+          }
+        }
+
+        window.__onRobloxGameExit = (info) => notifyParentExit('leave', info);
+        document.getElementById('loading-cancel')?.addEventListener('click', () => notifyParentExit('cancel'));
+        document.getElementById('loading-error-leave')?.addEventListener('click', () => notifyParentExit('error_leave'));
+        playLeaveBtn?.addEventListener('click', () => notifyParentExit('error_leave'));
+        playReconnectBtn?.addEventListener('click', () => {
+          resetAutoRejoinState();
+          autoRejoinInFlight = false;
+          void triggerAutoRejoin('Reconnecting...', 'manual_reconnect');
+        });
+
+        // Guard against forcing OS pointer lock on right-click third-person camera orbit.
+        // Track pointerdown/mousedown/mousemove/pointerup/mouseup in capture phase on window so
+        // pointerdown (which fires before mousedown) never slips past the guard.
+        // Also capture the pointer and attach same-origin parent fallback listeners so dragging
+        // outside the Studio play iframe keeps orbiting the camera smoothly.
+        let rightButtonDown = false;
+        let lastRightDownMs = 0;
+        let rightDragActive = false;
+        let rightDragPointerId = -1;
+        let hasPointerCapture = false;
+        let lastDragScreenX = 0;
+        let lastDragScreenY = 0;
+        let lastNativeMoveTs = 0;
+        let lastSynthMoveTs = 0;
+        let parentListenersAttached = false;
+        let cachedFrameRect = null;
+        let synthMoveRaf = 0;
+        let pendingSynthMove = null;
+
+        const getCachedFrameRect = () => {
+          if (!cachedFrameRect) {
+            cachedFrameRect = window.frameElement?.getBoundingClientRect?.() || null;
+          }
+          return cachedFrameRect;
+        };
+
+        const invalidateCachedFrameRect = () => {
+          cachedFrameRect = null;
+        };
+
+        const cancelSyntheticMouseMove = () => {
+          if (synthMoveRaf) {
+            window.cancelAnimationFrame(synthMoveRaf);
+            synthMoveRaf = 0;
+          }
+          pendingSynthMove = null;
+        };
+
+        const scheduleSyntheticMouseMove = (clientX, clientY, screenX, screenY, buttons) => {
+          pendingSynthMove = { clientX, clientY, screenX, screenY, buttons };
+          if (synthMoveRaf) return;
+          synthMoveRaf = window.requestAnimationFrame(() => {
+            synthMoveRaf = 0;
+            const pending = pendingSynthMove;
+            pendingSynthMove = null;
+            if (!pending || !rightDragActive) return;
+            const now = performance.now();
+            if (now - lastNativeMoveTs < 28 || now - lastSynthMoveTs < 28) return;
+            const dx = pending.screenX - lastDragScreenX;
+            const dy = pending.screenY - lastDragScreenY;
+            lastDragScreenX = pending.screenX;
+            lastDragScreenY = pending.screenY;
+            lastRightDownMs = now;
+            lastSynthMoveTs = now;
+            dispatchSyntheticMouse(
+              'mousemove',
+              pending.clientX,
+              pending.clientY,
+              pending.screenX,
+              pending.screenY,
+              dx,
+              dy,
+              0,
+              pending.buttons || 2,
+            );
+          });
+        };
+
+        const isLoadingOverlayVisible = () => {
+          if (playLoadingOverlay && !playLoadingOverlay.hidden) return true;
+          const wasmOverlay = document.getElementById('loading-overlay');
+          if (wasmOverlay && !wasmOverlay.hidden) return true;
+          return false;
+        };
+
+        const dispatchSyntheticMouse = (type, clientX, clientY, screenX, screenY, dx, dy, button, buttons) => {
+          const target = playCanvas || document;
+          try {
+            const ev = new MouseEvent(type, {
+              bubbles: true,
+              cancelable: true,
+              view: window,
+              clientX,
+              clientY,
+              screenX,
+              screenY,
+              button,
+              buttons,
+              movementX: dx,
+              movementY: dy,
+            });
+            target.dispatchEvent(ev);
+          } catch {}
+        };
+
+        const isOutsideIframe = (clientX, clientY) =>
+          clientX < 0 || clientY < 0 || clientX > window.innerWidth || clientY > window.innerHeight;
+
+        const onParentContextMenu = (ev) => {
+          if (rightDragActive) ev.preventDefault();
+        };
+
+        const endRightDrag = (emitSynthMouseUp, clientX, clientY, screenX, screenY) => {
+          if (!rightDragActive && !parentListenersAttached) return;
+          cancelSyntheticMouseMove();
+          const pid = rightDragPointerId;
+          const hadCapture = hasPointerCapture;
+          rightDragActive = false;
+          rightButtonDown = false;
+          rightDragPointerId = -1;
+          hasPointerCapture = false;
+          lastRightDownMs = performance.now();
+          if (pid >= 0 && hadCapture) {
+            try {
+              if (playCanvas?.hasPointerCapture?.(pid)) {
+                playCanvas.releasePointerCapture(pid);
+              }
+            } catch {}
+          }
+          detachParentListeners();
+          if (emitSynthMouseUp) {
+            dispatchSyntheticMouse('mouseup', clientX, clientY, screenX, screenY, 0, 0, 2, 0);
+          }
+        };
+
+        const onParentBlur = () => {
+          if (rightDragActive) {
+            endRightDrag(true, 0, 0, lastDragScreenX, lastDragScreenY);
+          } else {
+            rightButtonDown = false;
+          }
+        };
+
+        const onParentMouseMove = (ev) => {
+          if (!rightDragActive) {
+            detachParentListeners();
+            return;
+          }
+          const rect = getCachedFrameRect();
+          const relX = rect ? ev.clientX - rect.left : ev.clientX;
+          const relY = rect ? ev.clientY - rect.top : ev.clientY;
+          if (!(ev.buttons & 2)) {
+            endRightDrag(true, relX, relY, ev.screenX, ev.screenY);
+            return;
+          }
+          if (hasPointerCapture && !isOutsideIframe(relX, relY)) {
+            return;
+          }
+          scheduleSyntheticMouseMove(relX, relY, ev.screenX, ev.screenY, ev.buttons || 2);
+        };
+
+        const onParentMouseUp = (ev) => {
+          if (!rightDragActive) {
+            detachParentListeners();
+            return;
+          }
+          if (ev.button === 2 || !(ev.buttons & 2)) {
+            const rect = getCachedFrameRect();
+            const relX = rect ? ev.clientX - rect.left : ev.clientX;
+            const relY = rect ? ev.clientY - rect.top : ev.clientY;
+            endRightDrag(true, relX, relY, ev.screenX, ev.screenY);
+          }
+        };
+
+        const attachParentListeners = () => {
+          if (parentListenersAttached) return;
+          cachedFrameRect = window.frameElement?.getBoundingClientRect?.() || null;
+          try {
+            if (!window.parent || window.parent === window) return;
+            window.parent.addEventListener('mousemove', onParentMouseMove, true);
+            window.parent.addEventListener('mouseup', onParentMouseUp, true);
+            window.parent.addEventListener('contextmenu', onParentContextMenu, true);
+            window.parent.addEventListener('blur', onParentBlur, true);
+            window.parent.addEventListener('resize', invalidateCachedFrameRect, { passive: true });
+            window.parent.addEventListener('scroll', invalidateCachedFrameRect, { capture: true, passive: true });
+            parentListenersAttached = true;
+          } catch {}
+        };
+
+        const detachParentListeners = () => {
+          cancelSyntheticMouseMove();
+          cachedFrameRect = null;
+          if (!parentListenersAttached) return;
+          parentListenersAttached = false;
+          try {
+            window.parent.removeEventListener('mousemove', onParentMouseMove, true);
+            window.parent.removeEventListener('mouseup', onParentMouseUp, true);
+            window.parent.removeEventListener('contextmenu', onParentContextMenu, true);
+            window.parent.removeEventListener('blur', onParentBlur, true);
+            window.parent.removeEventListener('resize', invalidateCachedFrameRect);
+            window.parent.removeEventListener('scroll', invalidateCachedFrameRect, true);
+          } catch {}
+        };
+
+        const onRightDown = (ev) => {
+          if (ev.target !== playCanvas || isLoadingOverlayVisible()) return;
+          if (ev.button === 2 || (ev.buttons & 2)) {
+            rightButtonDown = true;
+            lastRightDownMs = performance.now();
+            if (ev.type === 'pointerdown') {
+              rightDragActive = true;
+              rightDragPointerId = typeof ev.pointerId === 'number' ? ev.pointerId : -1;
+              hasPointerCapture = false;
+              lastDragScreenX = ev.screenX;
+              lastDragScreenY = ev.screenY;
+              if (rightDragPointerId >= 0 && playCanvas?.setPointerCapture) {
+                try {
+                  playCanvas.setPointerCapture(rightDragPointerId);
+                  hasPointerCapture = Boolean(playCanvas.hasPointerCapture?.(rightDragPointerId) ?? true);
+                } catch {
+                  hasPointerCapture = false;
+                }
+              }
+              attachParentListeners();
+            }
+          }
+        };
+        const onRightUp = (ev) => {
+          if (!ev.isTrusted) return;
+          if (ev.type === 'pointerup' && rightDragActive && ev.pointerId !== rightDragPointerId) return;
+          if (ev.button === 2 || !(ev.buttons & 2)) {
+            const outside = isOutsideIframe(ev.clientX, ev.clientY);
+            if (rightDragActive) {
+              endRightDrag(ev.type === 'pointerup' && outside, ev.clientX, ev.clientY, ev.screenX, ev.screenY);
+            } else {
+              rightButtonDown = false;
+              lastRightDownMs = performance.now();
+            }
+          }
+        };
+        const onPointerCancel = (ev) => {
+          if (rightDragActive && ev.pointerId === rightDragPointerId) {
+            endRightDrag(true, ev.clientX, ev.clientY, ev.screenX, ev.screenY);
+          }
+        };
+        const onLostPointerCapture = (ev) => {
+          if (ev.pointerId === rightDragPointerId) {
+            hasPointerCapture = false;
+          }
+        };
+        playCanvas?.addEventListener('lostpointercapture', onLostPointerCapture);
+        window.addEventListener('pointerdown', onRightDown, true);
+        window.addEventListener('mousedown', onRightDown, true);
+        window.addEventListener('pointerup', onRightUp, true);
+        window.addEventListener('pointercancel', onPointerCancel, true);
+        window.addEventListener('mouseup', onRightUp, true);
+        window.addEventListener(
+          'pointermove',
+          (ev) => {
+            if (!rightDragActive || ev.pointerId !== rightDragPointerId) return;
+            if (!(ev.buttons & 2)) {
+              const outside = isOutsideIframe(ev.clientX, ev.clientY);
+              endRightDrag(outside, ev.clientX, ev.clientY, ev.screenX, ev.screenY);
+              return;
+            }
+            if (isOutsideIframe(ev.clientX, ev.clientY)) {
+              scheduleSyntheticMouseMove(
+                ev.clientX,
+                ev.clientY,
+                ev.screenX,
+                ev.screenY,
+                ev.buttons || 2,
+              );
+            } else {
+              lastDragScreenX = ev.screenX;
+              lastDragScreenY = ev.screenY;
+              lastRightDownMs = performance.now();
+            }
+          },
+          true,
+        );
+        window.addEventListener(
+          'mousemove',
+          (ev) => {
+            if (ev.isTrusted) {
+              lastNativeMoveTs = performance.now();
+            }
+            if (ev.buttons & 2) {
+              rightButtonDown = true;
+              lastRightDownMs = performance.now();
+            } else if (rightButtonDown && !rightDragActive) {
+              rightButtonDown = false;
+            }
+          },
+          true,
+        );
+        window.addEventListener(
+          'blur',
+          () => {
+            let parentFocused = false;
+            try {
+              parentFocused = Boolean(
+                window.parent && window.parent !== window && window.parent.document?.hasFocus?.(),
+              );
+            } catch {}
+            if (!document.hasFocus() && !parentFocused) {
+              if (rightDragActive) {
+                endRightDrag(true, 0, 0, lastDragScreenX, lastDragScreenY);
+              } else {
+                rightButtonDown = false;
+              }
+            }
+          },
+          true,
+        );
+        window.addEventListener('pagehide', detachParentListeners);
+        window.addEventListener('unload', detachParentListeners);
+        if (typeof Element !== 'undefined' && Element.prototype) {
+          for (const method of ['requestPointerLock', 'mozRequestPointerLock', 'webkitRequestPointerLock']) {
+            const origFn = Element.prototype[method];
+            if (typeof origFn !== 'function') continue;
+            Element.prototype[method] = function patchedRequestPointerLock(...args) {
+              // Never lock the mouse on right-click drag/orbit; only allow explicit non-right-click lock.
+              if (rightButtonDown || performance.now() - lastRightDownMs < 600) {
+                return Promise.resolve();
+              }
+              if (method === 'requestPointerLock' && args.length === 0) {
+                try {
+                  const res = origFn.call(this, { unadjustedMovement: true });
+                  if (res && typeof res.catch === 'function') {
+                    return res.catch(() => origFn.call(this));
+                  }
+                  return res;
+                } catch {
+                  return origFn.call(this);
+                }
+              }
+              return origFn.apply(this, args);
+            };
+          }
+        }
+
+        // Right-click context menu suppression WITHOUT blocking mousedown/mousemove/mouseup button===2
+        const suppressContextMenu = (ev) => {
+          ev.preventDefault();
+        };
+        document.addEventListener('contextmenu', suppressContextMenu, true);
+        playCanvas?.addEventListener('contextmenu', suppressContextMenu, true);
+
+        // Keep pointer lock state reflected on #canvas CSS (`cursor: none`) and bail out if locked during right-click.
+        const syncPointerLockState = () => {
+          if (document.pointerLockElement && (rightButtonDown || performance.now() - lastRightDownMs < 600)) {
+            try {
+              document.exitPointerLock?.();
+            } catch {}
+          }
+          if (!playCanvas) return;
+          const locked = document.pointerLockElement === playCanvas;
+          playCanvas.setAttribute('data-pointer-locked', locked ? 'true' : 'false');
+        };
+        document.addEventListener('pointerlockchange', syncPointerLockState);
+        document.addEventListener('pointerlockerror', syncPointerLockState);
+
+        // Focus canvas cleanly on pointer/touch interaction, without stealing focus back from hidden chat text inputs.
+        const focusCanvasIfIdle = () => {
+          const active = document.activeElement;
+          if (active && (active.id === 'input-textarea' || active.id === 'input-input')) return;
+          if (active !== playCanvas) {
+            playCanvas.focus({ preventScroll: true });
+          }
+        };
+        playCanvas?.addEventListener('mousedown', focusCanvasIfIdle);
+        playCanvas?.addEventListener('touchstart', focusCanvasIfIdle, { passive: true });
+
+        // Browser chord preservation + Alt menu-bar focus prevention
+        const isBrowserChord = (e) => {
+          const key = typeof e.key === 'string' ? e.key : '';
+          const code = typeof e.code === 'string' ? e.code : '';
+          if (key === 'F12' || code === 'F12') return true;
+          if (e.altKey || e.ctrlKey || e.metaKey) {
+            if ((key >= '1' && key <= '9') || /^Digit[1-9]$/.test(code)) return true;
+            if (key === 'Tab' || code === 'Tab') return true;
+          }
+          return false;
+        };
+
+        const handleKeyEvent = (e) => {
+          const inFullscreenLocked = Boolean(document.fullscreenElement && document.pointerLockElement);
+          if (!inFullscreenLocked && isBrowserChord(e)) {
+            return;
+          }
+          // Stop bare Alt from stealing browser menu-bar focus while canvas is active
+          if (
+            (e.key === 'Alt' || e.code === 'AltLeft' || e.code === 'AltRight') &&
+            !e.ctrlKey &&
+            !e.metaKey
+          ) {
+            e.preventDefault();
+          }
+          // Stop Space / Arrow keys from scrolling if focus slipped briefly
+          if (
+            e.type === 'keydown' &&
+            (e.code === 'Space' ||
+              e.code === 'ArrowUp' ||
+              e.code === 'ArrowDown' ||
+              e.code === 'ArrowLeft' ||
+              e.code === 'ArrowRight')
+          ) {
+            const tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
+            if (tag !== 'input' && tag !== 'textarea' && !(e.target && e.target.isContentEditable)) {
+              e.preventDefault();
+            }
+          }
+        };
+        window.addEventListener('keydown', handleKeyEvent, false);
+        window.addEventListener('keyup', handleKeyEvent, false);
+
+        // Guard Emscripten global keyboard listeners from stealing browser chords outside fullscreen+pointer-lock
+        const installWasmKeybindGuard = () => {
+          if (window.__rbxKeybindGuardInstalled) return;
+          window.__rbxKeybindGuardInstalled = true;
+          const GUARDED = new Set(['keydown', 'keyup', 'keypress']);
+          const patchTarget = (target) => {
+            const origAdd = target.addEventListener.bind(target);
+            const origRemove = target.removeEventListener.bind(target);
+            const map = new WeakMap();
+            target.addEventListener = function patchedAdd(type, listener, options) {
+              if (!listener || !GUARDED.has(type)) {
+                origAdd(type, listener, options);
+                return;
+              }
+              let wrapped = map.get(listener);
+              if (!wrapped) {
+                wrapped = (ev) => {
+                  const inFullscreenLocked = Boolean(document.fullscreenElement && document.pointerLockElement);
+                  if (!inFullscreenLocked && isBrowserChord(ev)) return;
+                  if (typeof listener === 'function') {
+                    listener.call(target, ev);
+                  } else if (typeof listener.handleEvent === 'function') {
+                    listener.handleEvent(ev);
+                  }
+                };
+                map.set(listener, wrapped);
+              }
+              origAdd(type, wrapped, options);
+            };
+            target.removeEventListener = function patchedRemove(type, listener, options) {
+              if (listener && GUARDED.has(type) && map.has(listener)) {
+                origRemove(type, map.get(listener), options);
+                return;
+              }
+              origRemove(type, listener, options);
+            };
+          };
+          patchTarget(window);
+          patchTarget(document);
+        };
+
+        // Auto-recover from fatal WASM aborts and WebGL context loss; never show a dead-end "Experience exited" screen.
+        const showFatalOverlay = (message, reasonCode) => {
+          if (exited) return;
+          const detail = message || 'Engine interrupted. Reconnecting...';
+          const code = reasonCode || 'crash';
+          const state = readAutoRejoinState();
+          if (state.count < 5) {
+            void triggerAutoRejoin(detail, code);
+            return;
+          }
+          showRecoveryFallback('Connection interrupted', `${detail} Click Reconnect to rejoin.`, code);
+        };
+
+        playCanvas?.addEventListener('webglcontextlost', (ev) => {
+          ev.preventDefault();
+          showFatalOverlay('WebGL graphics context was lost. Reconnecting...', 'webglcontextlost');
+        });
+
+        window.addEventListener('error', (ev) => {
+          const msg = String(ev.message || '');
+          if (msg.includes('WebAssembly') || msg.includes('RuntimeError') || msg.includes('abort(')) {
+            showFatalOverlay('The experience engine crashed. Reconnecting...', 'crash');
+          }
+        });
+
+        window.addEventListener('unhandledrejection', (ev) => {
+          const msg = String((ev.reason && (ev.reason.message || ev.reason)) || '');
+          if (msg.includes('WebAssembly') || msg.includes('RuntimeError') || msg.includes('abort(')) {
+            showFatalOverlay('The experience engine crashed. Reconnecting...', 'crash');
+          }
+        });
+
+        // Synchronous same-origin fetch / XHR interceptor
+        const HOST_RULE = {
+          'clientsettings.roblox.com': 'clientsettings',
+          'clientsettingscdn.roblox.com': 'clientsettingscdn',
+          'gamejoin.roblox.com': 'join',
+          'ecsv2.roblox.com': 'ecsv2',
+          'ephemeralcounters.api.roblox.com': 'ephemeralcounters',
+          'tracing.roblox.com': 'tracing',
+          'voice.roblox.com': 'voice',
+        };
+
+        const isLocalJoinPath = (pathname) =>
+          pathname === '/v1/join-game' ||
+          pathname === '/v1/join-game-instance' ||
+          pathname === '/v1/join-play-together-game' ||
+          pathname === '/rbx/join/v1/join-game' ||
+          pathname === '/rbx/join/v1/join-game-instance' ||
+          pathname === '/rbx/join/v1/join-play-together-game' ||
+          pathname === '/stomp/up/join/v1/join-game' ||
+          pathname === '/stomp/up/join/v1/join-game-instance' ||
+          pathname === '/stomp/up/join/v1/join-play-together-game';
+
+        const rewriteLocal = (rawUrl) => {
+          try {
+            const parsed = new URL(rawUrl, window.location.origin);
+            const host = parsed.hostname.toLowerCase();
+            const rule = HOST_RULE[host];
+            if (rule) {
+              const cleanPath = parsed.pathname.startsWith('/') ? parsed.pathname : `/${parsed.pathname}`;
+              return {
+                url: `/rbx/${rule}${cleanPath}${parsed.search}`,
+                matchedHost: host,
+                pathname: cleanPath,
+              };
+            }
+            return { url: rawUrl, matchedHost: null, pathname: parsed.pathname };
+          } catch {
+            return { url: rawUrl, matchedHost: null, pathname: '' };
+          }
+        };
+
+        const buildLocalJoinResponse = async (init) => {
+          let reqPlaceId = numericPlaceId;
+          let reqJobId = roomIdStr;
+          if (init && typeof init.body === 'string') {
+            try {
+              const parsed = JSON.parse(init.body);
+              if (parsed.placeId && Number(parsed.placeId) > 0) reqPlaceId = Number(parsed.placeId);
+              if (parsed.gameId || parsed.jobId) reqJobId = String(parsed.gameId || parsed.jobId);
+            } catch {
+              // ignore non-JSON body
+            }
+          }
+          const fallbackGuestId = -Math.floor(1000 + Math.random() * 9000);
+          const uid = activeUser.userId !== 0 ? activeUser.userId : fallbackGuestId;
+          const uname = activeUser.username && activeUser.username !== 'Guest' ? activeUser.username : `Guest ${Math.abs(uid)}`;
+          const dname = activeUser.displayName && activeUser.displayName !== 'Guest' ? activeUser.displayName : uname;
+          const charApp = `${window.location.origin}/v1/avatar-fetch/?placeId=${reqPlaceId}&userId=${uid}`;
+          const hostname = window.location.hostname || 'roblox.int.eli.gift';
+          const payload = {
+            jobId: reqJobId,
+            status: 2,
+            statusData: null,
+            joinScriptUrl: null,
+            authenticationUrl: `${window.location.origin}/`,
+            authenticationTicket: ticketStr,
+            message: 'Success',
+            rand: 0,
+            joinScript: {
+              ClientPort: 0,
+              MachineAddress: '91.199.82.174',
+              ServerPort: window.location.protocol === 'https:' ? 443 : 80,
+              ServerConnections: [
+                { Address: '91.199.82.174', Port: window.location.protocol === 'https:' ? 443 : 80 },
+              ],
+              UdmuxEndpoints: [
+                { Address: '91.199.82.174', Port: window.location.protocol === 'https:' ? 443 : 80 },
+              ],
+              GameFqdn: hostname,
+              gameFqdn: hostname,
+              DirectServerReturn: false,
+              RbxTransportServerPort: window.location.protocol === 'https:' ? 443 : 80,
+              rbxTransportServerPort: window.location.protocol === 'https:' ? 443 : 80,
+              RbxTransportTokenValue: 'local-rupp-token',
+              NetStackPort: window.location.protocol === 'https:' ? 443 : 80,
+              NetStackTokenValue: 'local-rupp-token',
+              RbxTransportEphemeralEarlyPublicKey: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+              TokenGenAlgorithm: 0,
+              PepperId: 0,
+              TokenValue: 'local-rupp-token',
+              PingUrl: '',
+              PingInterval: 120,
+              UserName: uname,
+              DisplayName: dname,
+              HasVerifiedBadge: false,
+              SeleniumTestMode: false,
+              UserId: uid,
+              RobloxLocale: 'en_us',
+              GameLocale: 'en_us',
+              SuperSafeChat: false,
+              FlexibleChatEnabled: true,
+              CharacterAppearance: charApp,
+              ClientTicket: '',
+              GameId: reqJobId,
+              PlaceId: reqPlaceId,
+              BaseUrl: `${window.location.origin}/`,
+              ChatStyle: 'ClassicAndBubble',
+              CreatorId: 1,
+              CreatorTypeEnum: 'User',
+              MembershipType: 'None',
+              AccountAge: 365,
+              CookieStoreFirstTimePlayKey: 'rbx_evt_ftp',
+              CookieStoreFiveMinutePlayKey: 'rbx_evt_fmp',
+              CookieStoreEnabled: false,
+              IsUnknownOrUnder13: false,
+              GameChatType: 'AllUsers',
+              SessionId: reqJobId,
+              AnalyticsSessionId: reqJobId,
+              DataCenterId: 1,
+              UniverseId: reqPlaceId,
+              FollowUserId: 0,
+              characterAppearanceId: uid,
+              CountryCode: 'US',
+              AlternateName: '',
+              RandomSeed1: '',
+              ClientPublicKeyData: '',
+              RccVersion: '0.650.0.6500000',
+              ChannelName: 'LIVE',
+              VerifiedAMP: 0,
+              PrivateServerOwnerID: 0,
+              PrivateServerID: '',
+              EventId: '',
+              EphemeralEarlyPubKey: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+              PartyId: '',
+              ShowRobloxTranslations: false,
+              MatchmakingAttributes: '',
+              TranslationDisplayMode: 'Original',
+              WebTransportRelayUrl: wtRelayUrl,
+              UseWebTransport: true,
+              IsLocalJoin: true,
+            },
+            queuePosition: 0,
+          };
+          return new Response(JSON.stringify(payload), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json; charset=utf-8' },
+          });
+        };
+
+        const readStudioFflagOverrides = () => {
+          const out = {};
+          try {
+            const raw = window.localStorage && window.localStorage.getItem('rbx-studio-fflags');
+            if (!raw) return out;
+            const parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return out;
+            for (const [k, v] of Object.entries(parsed)) {
+              if (typeof v === 'string') out[k] = v;
+            }
+          } catch {
+            // ignore invalid or inaccessible localStorage overrides
+          }
+          return out;
+        };
+
+        const SQUAD_PARTY_FLAG_RE = /^D?FFlag.*(?:squad|party)/i;
+        const SQUAD_PARTY_EXCLUDE_RE = /(?:thirdparty|firstparty|counterparty)/i;
+
+        const disableSquadPartyFlags = (settings) => {
+          if (!settings || typeof settings !== 'object') return;
+          for (const key of Object.keys(settings)) {
+            if (
+              SQUAD_PARTY_FLAG_RE.test(key) &&
+              !SQUAD_PARTY_EXCLUDE_RE.test(key) &&
+              String(settings[key]).toLowerCase() === 'true'
+            ) {
+              settings[key] = 'False';
+            }
+          }
+        };
+
+        const patchClientSettingsResponse = async (res) => {
+          const studioOverrides = readStudioFflagOverrides();
+          try {
+            const data = await res.json();
+            if (data && typeof data === 'object') {
+              const merged = Object.assign(
+                {},
+                data.applicationSettings || {},
+                PLAYTEST_FLAG_OVERRIDES,
+              );
+              disableSquadPartyFlags(merged);
+              Object.assign(merged, studioOverrides);
+              data.applicationSettings = merged;
+              return new Response(JSON.stringify(data), {
+                status: 200,
+                headers: { 'Content-Type': 'application/json; charset=utf-8' },
+              });
+            }
+          } catch {
+            // fall through to safe defaults
+          }
+          return new Response(
+            JSON.stringify({
+              applicationSettings: Object.assign({}, PLAYTEST_FLAG_OVERRIDES, studioOverrides),
+            }),
+            {
+              status: 200,
+              headers: { 'Content-Type': 'application/json; charset=utf-8' },
+            },
+          );
+        };
+
+        const origFetch = window.fetch.bind(window);
+        window.fetch = async (input, init) => {
+          const rawUrl = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+          const info = rewriteLocal(rawUrl);
+
+          if (info.pathname === '/perf-collect/device' || info.pathname === '/perf-collect/device/') {
+            return new Response(null, { status: 204 });
+          }
+
+          if (isLocalJoinPath(info.pathname)) {
+            return buildLocalJoinResponse(init);
+          }
+
+          if (info.pathname.includes('ClientSettings.json') || info.pathname.includes('/v2/settings/application/')) {
+            const nextInput = info.matchedHost
+              ? typeof input === 'string' || input instanceof URL
+                ? info.url
+                : new Request(info.url, input)
+              : input;
+            try {
+              const res = await origFetch(nextInput, init);
+              if (res.ok) return patchClientSettingsResponse(res);
+            } catch {
+              // fall through
+            }
+            return new Response(
+              JSON.stringify({
+                applicationSettings: Object.assign({}, PLAYTEST_FLAG_OVERRIDES, readStudioFflagOverrides()),
+              }),
+              {
+                status: 200,
+                headers: { 'Content-Type': 'application/json; charset=utf-8' },
+              },
+            );
+          }
+
+          if (info.matchedHost) {
+            const nextInput =
+              typeof input === 'string' || input instanceof URL ? info.url : new Request(info.url, input);
+            if (
+              info.matchedHost === 'clientsettings.roblox.com' ||
+              info.matchedHost === 'clientsettingscdn.roblox.com'
+            ) {
+              try {
+                const res = await origFetch(nextInput, init);
+                if (res.ok) return patchClientSettingsResponse(res);
+              } catch {
+                // fall through
+              }
+              return new Response(
+                JSON.stringify({
+                  applicationSettings: Object.assign({}, PLAYTEST_FLAG_OVERRIDES, readStudioFflagOverrides()),
+                }),
+                {
+                  status: 200,
+                  headers: { 'Content-Type': 'application/json; charset=utf-8' },
+                },
+              );
+            }
+            if (
+              info.pathname.includes('/universal-app-configuration/') ||
+              info.pathname.includes('/guac-v2/') ||
+              info.pathname.includes('/player-policy') ||
+              info.pathname.includes('/policy-api') ||
+              info.pathname.includes('/v1/get-policy-details') ||
+              info.pathname.includes('reminder-of-norms') ||
+              info.pathname.includes('user-compliance') ||
+              info.pathname.includes('/compliance') ||
+              info.pathname.includes('/norms')
+            ) {
+              return new Response(
+                JSON.stringify({
+                  isSubjectToChinaPolicies: false,
+                  IsSubjectToChinaPolicies: false,
+                  isLuobuServer: false,
+                  IsLuobuServer: false,
+                  UseLuobuDefault: false,
+                  IsChinaPolicy: false,
+                  shouldShowLuobuWarning: false,
+                  ShouldShowLuobuWarning: false,
+                  showLuobuWarningToast: false,
+                  ShowLuobuWarningToast: false,
+                  enableLuobu: false,
+                  DisplayCheckboxUpdate: false,
+                  ShouldShowEducationalPopup: false,
+                  shouldShowEducationalPopup: false,
+                  ShouldShowInGameWarning: false,
+                  shouldShowInGameWarning: false,
+                  ShowInGameWarning: false,
+                  showInGameWarning: false,
+                  shouldShow: false,
+                  enabled: false,
+                  reminderEnabled: false,
+                  showReminder: false,
+                  ShouldShowVng: false,
+                }),
+                { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8' } },
+              );
+            }
+            if (
+              info.matchedHost === 'voice.roblox.com' ||
+              info.pathname.includes('/marketplace/productinfo') ||
+              info.pathname.includes('/v2/assets/') ||
+              info.pathname.includes('/v2/groups/')
+            ) {
+              return origFetch(nextInput, init);
+            }
+            return new Response(null, { status: 204 });
+          }
+
+          return origFetch(input, init);
+        };
+
+        if (typeof XMLHttpRequest !== 'undefined' && XMLHttpRequest.prototype?.open) {
+          const origOpen = XMLHttpRequest.prototype.open;
+          XMLHttpRequest.prototype.open = function patchedOpen(method, url, async = true, username, password) {
+            const rewritten = rewriteLocal(typeof url === 'string' ? url : url.href).url;
+            origOpen.call(this, method, rewritten, async, username ?? null, password ?? null);
+          };
+        }
+
+        async function refreshSignedInUser() {
+          try {
+            const res = await origFetch('/roblox/account/session', {
+              credentials: 'include',
+              headers: { Accept: 'application/json' },
+            });
+            if (!res.ok) return;
+            const sess = await res.json();
+            const parsedId = Number(sess.accountId || sess.userId || 0);
+            if (parsedId !== 0 && Number.isFinite(parsedId)) {
+              activeUser = {
+                userId: parsedId,
+                username: String(sess.username || activeUser.username || `Guest ${Math.abs(parsedId)}`),
+                displayName: String(sess.displayName || sess.username || activeUser.displayName || `Guest ${Math.abs(parsedId)}`),
+              };
+            }
+          } catch {
+            // keep query param / guest fallback
+          }
+        }
+
+        function loadScript(src, asyncFlag) {
+          return new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = src;
+            script.async = Boolean(asyncFlag);
+            script.onload = () => resolve();
+            script.onerror = () => reject(new Error(`Failed to load ${src}`));
+            document.head.appendChild(script);
+          });
+        }
+
+        async function ensureRealRoomAndTicket() {
+          const broadcastRoom = () => {
+            postToStudio('play_frame_room', {
+              username: activeUser.username || 'Guest',
+            });
+          };
+          const updateRelayUrls = (nextRoomId, nextTicket) => {
+            roomIdStr = String(nextRoomId);
+            if (nextTicket !== undefined) ticketStr = String(nextTicket);
+            defaultWsUrl = `${proto}//${window.location.host}/rcc/rooms/${encodeURIComponent(roomIdStr)}/ws?ticket=${encodeURIComponent(ticketStr)}`;
+            defaultWtUrl = `${proto}//${window.location.host}/wt-relay?room=${encodeURIComponent(roomIdStr)}&ticket=${encodeURIComponent(ticketStr)}`;
+            wsRelayUrl = qs.get('wsRelayUrl') || defaultWsUrl;
+            wtRelayUrl = qs.get('wtRelayUrl') || defaultWtUrl;
+          };
+          const applyJoinedRoom = (joined, fallbackRoomId) => {
+            updateRelayUrls(joined.roomId || fallbackRoomId, joined.ticket);
+            if (joined.username) {
+              activeUser = {
+                userId: Number(joined.userId || activeUser.userId || 0) || 0,
+                username: String(joined.username),
+                displayName: String(joined.displayName || joined.username),
+              };
+            }
+            try {
+              const joinUidNum = Number(joined.userId);
+              const parts = [
+                `roomId=${encodeURIComponent(roomIdStr)}`,
+                `ticket=${encodeURIComponent(ticketStr)}`,
+              ];
+              if (Number.isFinite(joinUidNum) && joinUidNum !== 0) {
+                parts.push(`userId=${encodeURIComponent(String(Math.trunc(joinUidNum)))}`);
+              }
+              if (joined.username) {
+                parts.push(`username=${encodeURIComponent(String(joined.username))}`);
+              }
+              document.cookie = `rbx_play_join=${parts.join('&')}; path=/; SameSite=Lax`;
+            } catch {}
+            broadcastRoom();
+          };
+          if (!needsRoomBootstrap) {
+            broadcastRoom();
+            return true;
+          }
+          const isResumeAttempt = qs.get('resume') === '1';
+          let tryExistingRoom = /^[0-9a-f]{16}$/i.test(roomIdStr);
+          if (tryExistingRoom) {
+            if (studioMode === 'run') {
+              updateRelayUrls(roomIdStr);
+              broadcastRoom();
+              return true;
+            }
+            try {
+              const joinPayload = {};
+              const accessCode = qs.get('accessCode');
+              if (accessCode) joinPayload.accessCode = accessCode;
+              const joinRes = await origFetch(`/rcc/rooms/${encodeURIComponent(roomIdStr)}/join`, {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify(joinPayload),
+              });
+              if (joinRes.status === 404) {
+                if (isResumeAttempt) {
+                  // Stale room id after a server restart or manual reconnect: create a fresh room below.
+                  tryExistingRoom = false;
+                } else {
+                  showRecoveryFallback('Room not found', 'This Team Test room has ended.', 'room_not_found');
+                  return false;
+                }
+              } else {
+                if (!joinRes.ok) return false;
+                const joined = await joinRes.json();
+                if (!joined?.ticket) return false;
+                applyJoinedRoom(joined, roomIdStr);
+                return true;
+              }
+            } catch {
+              return false;
+            }
+          }
+          try {
+            let targetPlace = '';
+            const placeNameParam = (qs.get('placeName') || '').trim();
+            const normalizePlaceKey = (val) =>
+              String(val || '')
+                .trim()
+                .toLowerCase()
+                .replace(/\.(rbxlx|rbxl)$/i, '')
+                .replace(/[\s_-]+/g, '');
+            const placesRes = await origFetch('/rcc/places', {
+              headers: { Accept: 'application/json' },
+            });
+            if (placesRes.ok) {
+              const placesJson = await placesRes.json();
+              const list = Array.isArray(placesJson?.places) ? placesJson.places : [];
+              const pidStr = String(numericPlaceId);
+              const wantNameNorm = normalizePlaceKey(placeNameParam);
+              const pidMatch = list.find(
+                (p) =>
+                  String(p?.placeId || '') === pidStr ||
+                  String(p?.name || '') === pidStr ||
+                  String(p?.file || '').startsWith(`${pidStr}.`),
+              );
+              const nameMatch =
+                !pidMatch && wantNameNorm
+                  ? list.find((p) => {
+                      const n = normalizePlaceKey(p?.name);
+                      const f = normalizePlaceKey(p?.file);
+                      return n === wantNameNorm || f === wantNameNorm;
+                    })
+                  : null;
+              const baseplateMatch =
+                !pidMatch && !nameMatch
+                  ? list.find(
+                      (p) =>
+                        String(p?.name || '').toLowerCase().includes('baseplate') ||
+                        String(p?.file || '').toLowerCase().includes('baseplate'),
+                    )
+                  : null;
+              targetPlace = String(pidMatch?.name || nameMatch?.name || baseplateMatch?.name || '');
+            }
+            if (!targetPlace) {
+              return false;
+            }
+            const parseFiniteQuery = (key) => {
+              const raw = qs.get(key);
+              if (raw === null || raw.trim() === '') return null;
+              const val = Number(raw);
+              return Number.isFinite(val) ? val : null;
+            };
+            const createBody = {
+              place: targetPlace,
+              title: expTitle !== 'Joining experience' ? expTitle : targetPlace,
+            };
+            const spawnX = parseFiniteQuery('spawnX');
+            const spawnY = parseFiniteQuery('spawnY');
+            const spawnZ = parseFiniteQuery('spawnZ');
+            const spawnYaw = parseFiniteQuery('spawnYaw');
+            if (spawnX !== null && spawnY !== null && spawnZ !== null) {
+              createBody.spawnPos = [spawnX, spawnY, spawnZ];
+            }
+            if (spawnYaw !== null) {
+              createBody.spawnYaw = spawnYaw;
+            }
+            const createRes = await origFetch('/rcc/rooms', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+              body: JSON.stringify(createBody),
+            });
+            if (!createRes.ok) return false;
+            const room = await createRes.json();
+            if (!room?.id) return false;
+            if (studioMode === 'run') {
+              updateRelayUrls(room.id);
+              broadcastRoom();
+              return true;
+            }
+            const joinRes = await origFetch(`/rcc/rooms/${encodeURIComponent(String(room.id))}/join`, {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+              body: '{}',
+            });
+            if (!joinRes.ok) return false;
+            const joined = await joinRes.json();
+            if (!joined?.ticket) return false;
+            applyJoinedRoom(joined, room.id);
+            return true;
+          } catch {
+            return false;
+          }
+        }
+
+        // Unlock WebAudio contexts on first user gesture (required by browser autoplay policies).
+        const trackedAudioContexts = new Set();
+        const wrapAudioContextCtor = (key) => {
+          const Orig = window[key];
+          if (typeof Orig !== 'function' || Orig.__rbxTracked) return;
+          const Wrapped = function (...args) {
+            const ctx = new Orig(...args);
+            try {
+              trackedAudioContexts.add(ctx);
+              ctx.addEventListener?.('statechange', () => {
+                if (ctx.state === 'closed') trackedAudioContexts.delete(ctx);
+              });
+            } catch {}
+            return ctx;
+          };
+          Wrapped.prototype = Orig.prototype;
+          Object.setPrototypeOf(Wrapped, Orig);
+          Wrapped.__rbxTracked = true;
+          window[key] = Wrapped;
+        };
+        wrapAudioContextCtor('AudioContext');
+        wrapAudioContextCtor('webkitAudioContext');
+        const unlockAudio = () => {
+          for (const ctx of trackedAudioContexts) {
+            if (!ctx || ctx.state === 'closed') {
+              trackedAudioContexts.delete(ctx);
+              continue;
+            }
+            if (ctx.state === 'suspended') {
+              try {
+                Promise.resolve(ctx.resume?.()).catch(() => {});
+              } catch {}
+            }
+          }
+          try {
+            const sink = document.getElementById('rbx-vc-audio-sink');
+            sink?.querySelectorAll('audio').forEach((el) => {
+              if (el.paused && el.srcObject) {
+                Promise.resolve(el.play?.()).catch(() => {});
+              }
+            });
+          } catch {}
+        };
+        window.__rbxUnlockAudio = unlockAudio;
+        window.addEventListener('pointerdown', unlockAudio, { capture: true, passive: true });
+        window.addEventListener('keydown', unlockAudio, { capture: true, passive: true });
+        window.addEventListener('touchstart', unlockAudio, { capture: true, passive: true });
+
+        (async () => {
+          setProgress(18, 'Connecting to game server...');
+          // Refresh account session in parallel with script loading and room bootstrap.
+          const [, roomOk] = await Promise.all([refreshSignedInUser(), ensureRealRoomAndTicket()]);
+          if (exited) return;
+          if (!roomOk) {
+            if (playLoadingOverlay && playLoadingOverlay.hidden) {
+              showRecoveryFallback(
+                'Unable to join room',
+                'Could not create or join a game server room. Click Reconnect to try again.',
+                'room_bootstrap_failed',
+              );
+            }
+            return;
+          }
+          setProgress(45, 'Starting engine...');
+
+          window.robloxWasmHostConfig = {
+            server: 'prod',
+            useCdnBinary: false,
+            cdnBase: `${window.location.origin}/rbx/cdn/`,
+            workerStubUrl: `${window.location.origin}/rbx/cdn/stub.js?wt=${encodeURIComponent(wtRelayUrl)}`,
+            placeId: String(numericPlaceId),
+            roomId: roomIdStr,
+            studioMode,
+            wsRelayUrl,
+            wtRelayUrl,
+            ticket: ticketStr,
+          };
+
+          window.Module = {
+            canvas: playCanvas,
+            locateFile: (file) => `/rbx/cdn/${file}`,
+            onAbort: (what) => {
+              showFatalOverlay(`Engine restarting (${String(what || 'abort')})...`);
+            },
+          };
+
+          // Do NOT open a competing WebSocket(wtRelayUrl) here!
+          // WebClient.wasm's stub.js?wt=... is the sole consumer of the single-use wt-relay join ticket.
+          const rewriteReady =
+            studioMode === 'run'
+              ? Promise.resolve()
+              : loadScript('/roblox-web/rewrite.js', false).catch(() => {});
+          if (studioMode !== 'run') {
+            installWasmKeybindGuard();
+          }
+
+          const wtCmdChan = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('rbx-wt-cmd') : null;
+          const postWtCmd = (payload) => {
+            if (!wtCmdChan || !payload || typeof payload !== 'object') return;
+            try {
+              const env = Object.assign({}, payload);
+              if (roomIdStr) env.roomId = roomIdStr;
+              if (ticketStr) env.ticket = ticketStr;
+              wtCmdChan.postMessage(env);
+            } catch {}
+          };
+          let lastBridgeSnapshotSeq = 0;
+          const emitRoomSnapshot = async () => {
+            if (exited || !/^[0-9a-f]{16}$/i.test(roomIdStr)) return;
+            const snapSeq = ++lastBridgeSnapshotSeq;
+            try {
+              const resp = await origFetch(`/rcc/rooms/${encodeURIComponent(roomIdStr)}`, {
+                credentials: 'include',
+                headers: { Accept: 'application/json' },
+              });
+              if (exited || !resp.ok || snapSeq !== lastBridgeSnapshotSeq) return;
+              const data = await resp.json();
+              if (exited || snapSeq !== lastBridgeSnapshotSeq) return;
+              const players = Array.isArray(data?.players) ? data.players : [];
+              const dynParts = Array.isArray(data?.dynParts) ? data.dynParts : [];
+              pruneDepartedPeers(players);
+              const normPlayers = [];
+              for (let i = 0; i < players.length; i++) {
+                const np = normalizeBridgePlayer(players[i]);
+                if (np) normPlayers.push(np);
+              }
+              lastLivePlayersSig = computePlayersSig(normPlayers);
+              lastLiveDynPartsSig = computeDynPartsSig(dynParts);
+              postToStudio('snapshot', {
+                players,
+                dynParts,
+              });
+            } catch {}
+          };
+
+          const scheduleLivePump = (delayMs) => {
+            if (exited || livePumpTimer || (!isStudioEmbed && !studioLiveChan)) return;
+            livePumpTimer = window.setTimeout(runLivePump, delayMs);
+          };
+          const runLivePump = async () => {
+            livePumpTimer = 0;
+            if (exited || !/^[0-9a-f]{16}$/i.test(roomIdStr) || document.visibilityState !== 'visible') return;
+            const now = performance.now();
+            const hasRecentDirectPush = lastDirectPushMs > 0 && now - lastDirectPushMs < 1000;
+            if (!livePumpInFlight && !hasRecentDirectPush) {
+              livePumpInFlight = true;
+              try {
+                const resp = await origFetch(`/rcc/rooms/${encodeURIComponent(roomIdStr)}`, {
+                  credentials: 'include',
+                  headers: { Accept: 'application/json' },
+                });
+                if (resp.ok && !exited) {
+                  const data = await resp.json();
+                  if (Array.isArray(data?.players)) {
+                    pruneDepartedPeers(data.players);
+                    queueLivePlayerState(data.players, false);
+                  }
+                  if (Array.isArray(data?.dynParts)) {
+                    queueLiveRoomDelta(data.dynParts, false);
+                  }
+                }
+              } catch {
+                // ignore transient network errors
+              } finally {
+                livePumpInFlight = false;
+              }
+            }
+            const idle = performance.now() - lastLiveChangeMs > LIVE_POLL_BACKOFF_AFTER_MS;
+            scheduleLivePump(idle ? LIVE_POLL_IDLE_MS : LIVE_POLL_ACTIVE_MS);
+          };
+
+          const seenStudioSeqs = new Set();
+          let lastLoggedInitKey = '';
+          const handleStudioEnvelope = (msg, fromBroadcast) => {
+            if (!msg || typeof msg !== 'object') return;
+            if (fromBroadcast) {
+              if (msg.instanceId && msg.instanceId === tabInstanceId) return;
+              if (msg.roomId && String(msg.roomId) !== roomIdStr) return;
+              if (msg.placeId && String(msg.placeId) !== String(numericPlaceId)) return;
+            }
+            if (typeof msg.seq === 'number' && Number.isFinite(msg.seq)) {
+              const seqKey = `${String(msg.instanceId || msg.roomId || '')}:${msg.seq}`;
+              if (seenStudioSeqs.has(seqKey)) return;
+              if (seenStudioSeqs.size >= 256) {
+                const oldest = seenStudioSeqs.values().next().value;
+                seenStudioSeqs.delete(oldest);
+              }
+              seenStudioSeqs.add(seqKey);
+            }
+            const type = typeof msg.type === 'string' ? msg.type : '';
+            if (type === 'tool_equip' || type === 'tool_activate' || type === 'cmd') {
+              if (type === 'tool_equip' && Number.isFinite(Number(msg.slot))) {
+                const nextSlot = Math.max(0, Math.min(9, Math.trunc(Number(msg.slot))));
+                activeToolSlot = nextSlot;
+              }
+              postWtCmd(msg);
+              return;
+            }
+            if (type === 'init_mode') {
+              const nextMode =
+                msg.mode === 'playHere' || msg.mode === 'run' ? msg.mode : 'play';
+              studioMode = nextMode;
+              if (isStudioEmbed) {
+                document.documentElement.dataset.studioMode = nextMode;
+              }
+              window.__rbxStudioInit = {
+                mode: nextMode,
+                cameraCFrame: msg.cameraCFrame || null,
+                parts: Array.isArray(msg.parts) ? msg.parts : [],
+              };
+              postWtCmd({
+                type: 'init_mode',
+                mode: nextMode,
+                cameraCFrame: msg.cameraCFrame || null,
+              });
+              if (msg.cameraCFrame && nextMode === 'playHere') {
+                window.__rbxStudioCameraCFrame = msg.cameraCFrame;
+              }
+              const modeLabel =
+                nextMode === 'playHere' ? 'Play Here' : nextMode === 'run' ? 'Run' : 'Play';
+              const initKey = `${roomIdStr}:${nextMode}`;
+              if (initKey !== lastLoggedInitKey) {
+                lastLoggedInitKey = initKey;
+                postToStudio('log', { message: `Play frame initialized in ${modeLabel} mode` });
+              }
+              postToStudio('ack', { action: 'init_mode', ok: true, mode: nextMode });
+              void emitRoomSnapshot();
+              return;
+            }
+            if (type === 'spawn_part') {
+              postWtCmd(msg);
+              const hasServerId = Number(msg.partId || msg.part?.id || 0) > 0;
+              if (msg.serverApplied !== true && !hasServerId && msg.part && /^[0-9a-f]{16}$/i.test(roomIdStr)) {
+                void origFetch(`/rcc/rooms/${encodeURIComponent(roomIdStr)}/spawn`, {
+                  method: 'POST',
+                  credentials: 'include',
+                  headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                  body: JSON.stringify(msg.part),
+                })
+                  .then(async (resp) => {
+                    postToStudio('ack', { action: 'spawn_part', ok: resp.ok });
+                    if (resp.ok) await emitRoomSnapshot();
+                  })
+                  .catch((err) => {
+                    postToStudio('ack', {
+                      action: 'spawn_part',
+                      ok: false,
+                      error: err instanceof Error ? err.message : String(err),
+                    });
+                  });
+              } else {
+                postToStudio('ack', { action: 'spawn_part', ok: true, partId: msg.partId });
+                void emitRoomSnapshot();
+              }
+              return;
+            }
+            if (type === 'insert_rbxm') {
+              if (msg.serverApplied === true) {
+                postToStudio('ack', { action: 'insert_rbxm', ok: true, partId: msg.partId, partIds: msg.partIds });
+                void emitRoomSnapshot();
+                return;
+              }
+              const rawU = Number(msg.u);
+              const rawV = Number(msg.v);
+              const u = Number.isFinite(rawU) ? Math.max(0, Math.min(1, rawU)) : 0.5;
+              const v = Number.isFinite(rawV) ? Math.max(0, Math.min(1, rawV)) : 0.5;
+              const cam = window.__rbxStudioCameraCFrame;
+              const baseX = cam && Number.isFinite(Number(cam.x)) ? Number(cam.x) : 0;
+              const baseY = cam && Number.isFinite(Number(cam.y)) ? Number(cam.y) : 8;
+              const baseZ = cam && Number.isFinite(Number(cam.z)) ? Number(cam.z) : 0;
+              if (!/^[0-9a-f]{16}$/i.test(roomIdStr)) {
+                postToStudio('ack', {
+                  action: 'insert_rbxm',
+                  ok: false,
+                  error: 'no_room',
+                });
+                return;
+              }
+              if (Array.isArray(msg.parts) && msg.parts.length > 0) {
+                const parseOptNum = (val) => {
+                  if (val === undefined || val === null || val === '') return null;
+                  const n = Number(val);
+                  return Number.isFinite(n) ? n : null;
+                };
+                const dropX = parseOptNum(msg.dropX);
+                const dropY = parseOptNum(msg.dropY);
+                const dropZ = parseOptNum(msg.dropZ);
+                const hasDropOffset = dropX !== null || dropY !== null || dropZ !== null;
+                const offX = hasDropOffset ? (dropX ?? 0) : 0;
+                const offY = hasDropOffset ? (dropY ?? 0) : 0;
+                const offZ = hasDropOffset ? (dropZ ?? 0) : 0;
+                const uOffset = Number.isFinite(rawU) ? (u - 0.5) * 40 : 0;
+                const vOffset = Number.isFinite(rawV) ? (v - 0.5) * 40 : 0;
+                const modelName = String(
+                  msg.name || (msg.assetId ? `Asset_${msg.assetId}` : 'InsertedModel'),
+                ).slice(0, 63);
+                void (async () => {
+                  const partIds = [];
+                  let spawnedCount = 0;
+                  let lastErr = '';
+                  for (const rawPart of msg.parts) {
+                    const p = rawPart && typeof rawPart === 'object' ? rawPart : {};
+                    const px = parseOptNum(p.x);
+                    const py = parseOptNum(p.y);
+                    const pz = parseOptNum(p.z);
+                    const hasPartPos = px !== null && py !== null && pz !== null;
+                    const payload = {
+                      name: String(p.name || modelName).slice(0, 63),
+                      x: hasPartPos ? px + offX : baseX + offX + uOffset,
+                      y: hasPartPos ? py + offY : Math.max(2, baseY + offY),
+                      z: hasPartPos ? pz + offZ : baseZ + offZ + vOffset,
+                      sx: parseOptNum(p.sx) ?? 4,
+                      sy: parseOptNum(p.sy) ?? 4,
+                      sz: parseOptNum(p.sz) ?? 4,
+                      r: parseOptNum(p.r) ?? 163,
+                      g: parseOptNum(p.g) ?? 162,
+                      b: parseOptNum(p.b) ?? 165,
+                      anchored: p.anchored !== undefined ? Boolean(p.anchored) : true,
+                      shape: parseOptNum(p.shape) ?? 1,
+                    };
+                    const yaw = parseOptNum(p.yaw);
+                    if (yaw !== null) payload.yaw = yaw;
+                    if (p.canCollide !== undefined) payload.canCollide = Boolean(p.canCollide);
+                    const transparency = parseOptNum(p.transparency);
+                    if (transparency !== null) payload.transparency = transparency;
+                    if (p.material !== undefined && p.material !== null) payload.material = p.material;
+                    try {
+                      const resp = await origFetch(`/rcc/rooms/${encodeURIComponent(roomIdStr)}/spawn`, {
+                        method: 'POST',
+                        credentials: 'include',
+                        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                        body: JSON.stringify(payload),
+                      });
+                      if (resp.ok) {
+                        spawnedCount += 1;
+                        const data = await resp.json().catch(() => null);
+                        const newId = Number(data?.id ?? data?.partId ?? 0);
+                        if (newId > 0 && Number.isFinite(newId)) partIds.push(newId);
+                      } else {
+                        const errBody = await resp.text().catch(() => '');
+                        lastErr = errBody.trim().slice(0, 120) || `HTTP ${resp.status}`;
+                      }
+                    } catch (err) {
+                      lastErr = err instanceof Error ? err.message : String(err);
+                    }
+                  }
+                  if (spawnedCount > 0) {
+                    await emitRoomSnapshot();
+                    postToStudio('ack', {
+                      action: 'insert_rbxm',
+                      ok: true,
+                      partId: partIds.length > 0 ? partIds[0] : undefined,
+                      partIds,
+                      count: spawnedCount,
+                      total: msg.parts.length,
+                      name: modelName,
+                      u,
+                      v,
+                    });
+                  } else {
+                    postToStudio('ack', {
+                      action: 'insert_rbxm',
+                      ok: false,
+                      error: lastErr || 'spawn_failed',
+                    });
+                  }
+                })();
+                return;
+              }
+              const meta =
+                msg.part && typeof msg.part === 'object'
+                  ? msg.part
+                  : msg.item && typeof msg.item === 'object'
+                    ? msg.item
+                    : {};
+              const hasExplicitPos =
+                Number.isFinite(Number(meta.x)) &&
+                Number.isFinite(Number(meta.y)) &&
+                Number.isFinite(Number(meta.z));
+              const rawName = String(
+                meta.name || msg.name || (msg.assetId ? `Asset_${msg.assetId}` : 'InsertedModel'),
+              ).slice(0, 63);
+              const payload = {
+                name: rawName,
+                x: hasExplicitPos ? Number(meta.x) : baseX + (u - 0.5) * 40,
+                y: hasExplicitPos ? Number(meta.y) : Math.max(2, baseY),
+                z: hasExplicitPos ? Number(meta.z) : baseZ + (v - 0.5) * 40,
+                sx: Number.isFinite(Number(meta.sx)) ? Number(meta.sx) : 4,
+                sy: Number.isFinite(Number(meta.sy)) ? Number(meta.sy) : 4,
+                sz: Number.isFinite(Number(meta.sz)) ? Number(meta.sz) : 4,
+                r: Number.isFinite(Number(meta.r)) ? Number(meta.r) : 163,
+                g: Number.isFinite(Number(meta.g)) ? Number(meta.g) : 162,
+                b: Number.isFinite(Number(meta.b)) ? Number(meta.b) : 165,
+                anchored: meta.anchored !== undefined ? Boolean(meta.anchored) : true,
+                shape: Number.isFinite(Number(meta.shape)) ? Number(meta.shape) : 1,
+                nearPlayer: !hasExplicitPos && !cam,
+              };
+              void origFetch(`/rcc/rooms/${encodeURIComponent(roomIdStr)}/spawn`, {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                body: JSON.stringify(payload),
+              })
+                .then(async (resp) => {
+                  const data = resp.ok ? await resp.json().catch(() => null) : null;
+                  const newId = Number(data?.id ?? data?.partId ?? 0);
+                  if (resp.ok) {
+                    postToStudio('ack', {
+                      action: 'insert_rbxm',
+                      ok: true,
+                      partId: newId > 0 && Number.isFinite(newId) ? newId : undefined,
+                      name: payload.name,
+                      u,
+                      v,
+                    });
+                    await emitRoomSnapshot();
+                  } else {
+                    const errBody = await resp.text().catch(() => '');
+                    const errMsg = errBody.trim().slice(0, 120) || `HTTP ${resp.status}`;
+                    postToStudio('ack', {
+                      action: 'insert_rbxm',
+                      ok: false,
+                      error: errMsg,
+                    });
+                  }
+                })
+                .catch((err) => {
+                  postToStudio('ack', {
+                    action: 'insert_rbxm',
+                    ok: false,
+                    error: err instanceof Error ? err.message : String(err),
+                  });
+                });
+              return;
+            }
+            if (type === 'set_prop' || type === 'drag') {
+              postWtCmd(msg);
+              const patch = msg.patch && typeof msg.patch === 'object' ? { ...msg.patch } : {};
+              if (type === 'drag') {
+                for (const key of ['x', 'y', 'z', 'sx', 'sy', 'sz', 'yaw']) {
+                  if (msg[key] !== undefined && patch[key] === undefined) {
+                    patch[key] = msg[key];
+                  }
+                }
+              }
+              if (patch.muted !== undefined) {
+                const muted = Boolean(patch.muted);
+                try {
+                  document.querySelectorAll('audio').forEach((el) => {
+                    el.muted = muted;
+                  });
+                } catch {}
+                try {
+                  if (window.__robloxVoice) {
+                    if (typeof window.__robloxVoice.setMuted === 'function') {
+                      window.__robloxVoice.setMuted(muted);
+                    } else {
+                      window.__robloxVoice.muted = muted;
+                    }
+                  }
+                } catch {}
+                postToStudio('ack', { action: type, ok: true });
+                return;
+              }
+              if (patch.paused !== undefined) {
+                window.__rbxStudioPaused = Boolean(patch.paused);
+                postToStudio('ack', { action: type, ok: true });
+                return;
+              }
+              if (patch.context !== undefined) {
+                window.__rbxStudioContext = String(patch.context);
+                postToStudio('ack', { action: type, ok: true });
+                void emitRoomSnapshot();
+                return;
+              }
+              if (msg.serverApplied === true) {
+                postToStudio('ack', { action: type, ok: true, partId: msg.partId });
+                void emitRoomSnapshot();
+                return;
+              }
+              if (Number(msg.partId) > 0 && /^[0-9a-f]{16}$/i.test(roomIdStr)) {
+                void origFetch(
+                  `/rcc/rooms/${encodeURIComponent(roomIdStr)}/parts/${encodeURIComponent(String(msg.partId))}`,
+                  {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify(patch),
+                  },
+                )
+                  .then(async (resp) => {
+                    postToStudio('ack', {
+                      action: type,
+                      ok: resp.ok,
+                      partId: msg.partId,
+                    });
+                    await emitRoomSnapshot();
+                  })
+                  .catch((err) => {
+                    postToStudio('ack', {
+                      action: type,
+                      ok: false,
+                      error: err instanceof Error ? err.message : String(err),
+                      partId: msg.partId,
+                    });
+                  });
+                return;
+              }
+              postToStudio('ack', { action: type, ok: true, partId: msg.partId });
+              return;
+            }
+            if (type === 'delete_part') {
+              postWtCmd(msg);
+              if (msg.serverApplied === true) {
+                postToStudio('ack', { action: 'delete_part', ok: true, partId: msg.partId });
+                void emitRoomSnapshot();
+                return;
+              }
+              if (Number(msg.partId) > 0 && /^[0-9a-f]{16}$/i.test(roomIdStr)) {
+                void origFetch(
+                  `/rcc/rooms/${encodeURIComponent(roomIdStr)}/parts/${encodeURIComponent(String(msg.partId))}`,
+                  {
+                    method: 'DELETE',
+                    credentials: 'include',
+                  },
+                )
+                  .then(async (resp) => {
+                    await emitRoomSnapshot();
+                    postToStudio('ack', {
+                      action: 'delete_part',
+                      ok: resp.ok,
+                      partId: msg.partId,
+                    });
+                  })
+                  .catch((err) => {
+                    postToStudio('ack', {
+                      action: 'delete_part',
+                      ok: false,
+                      error: err instanceof Error ? err.message : String(err),
+                      partId: msg.partId,
+                    });
+                  });
+                return;
+              }
+              postToStudio('ack', { action: 'delete_part', ok: false, partId: msg.partId });
+              return;
+            }
+            if (type === 'camera_cframe') {
+              window.__rbxStudioCameraCFrame = msg.cameraCFrame || null;
+              postWtCmd(msg);
+              postToStudio('ack', { action: 'camera_cframe', ok: true });
+            }
+          };
+
+          const onStudioWindowMessage = (ev) => {
+            if (ev.origin !== window.location.origin) return;
+            handleStudioEnvelope(ev.data, false);
+          };
+          window.addEventListener('message', onStudioWindowMessage);
+
+          postToStudio('play_frame_ready', {
+            studioMode,
+          });
+          void emitRoomSnapshot();
+          if (studioLiveChan) {
+            studioLiveChan.addEventListener('message', (ev) => {
+              handleStudioEnvelope(ev && ev.data, true);
+            });
+          }
+
+          // Focused Screen Wake Lock (release on pagehide, re-acquire when visible)
+          let wakeLockSentinel = null;
+          const acquireWakeLock = async () => {
+            if (wakeLockSentinel || document.visibilityState !== 'visible') return;
+            try {
+              const sentinel = await navigator.wakeLock?.request?.('screen');
+              if (!sentinel) return;
+              wakeLockSentinel = sentinel;
+              sentinel.addEventListener?.('release', () => {
+                if (wakeLockSentinel === sentinel) wakeLockSentinel = null;
+              });
+            } catch {}
+          };
+          const releaseWakeLock = () => {
+            const s = wakeLockSentinel;
+            wakeLockSentinel = null;
+            try { s?.release?.(); } catch {}
+          };
+          const onVisibilityChange = () => {
+            if (document.visibilityState === 'visible') {
+              void acquireWakeLock();
+              scheduleLivePump(LIVE_POLL_ACTIVE_MS);
+            } else {
+              releaseWakeLock();
+              stopLiveTelemetryPump();
+            }
+          };
+          document.addEventListener('visibilitychange', onVisibilityChange);
+          window.addEventListener('focus', () => { void acquireWakeLock(); });
+          void acquireWakeLock();
+          if (isStudioEmbed || studioLiveChan) {
+            scheduleLivePump(LIVE_POLL_ACTIVE_MS);
+          }
+
+          // Fullscreen-only Keyboard Lock for Escape
+          const onFullscreenChange = () => {
+            if (document.fullscreenElement) {
+              try {
+                navigator.keyboard?.lock?.(['Escape'])?.catch?.(() => {});
+              } catch {}
+            } else {
+              try {
+                navigator.keyboard?.unlock?.();
+              } catch {}
+            }
+          };
+          document.addEventListener('fullscreenchange', onFullscreenChange);
+
+          // Zero-idle Gamepad polling + Dual-Rumble haptics (rAF armed only while a gamepad is connected)
+          let gamepadRaf = 0;
+          const hasConnectedGamepad = () => {
+            const pads = navigator.getGamepads?.() || [];
+            for (let i = 0; i < pads.length; i++) {
+              if (pads[i] && pads[i].connected) return true;
+            }
+            return false;
+          };
+          const stopGamepadLoop = () => {
+            if (gamepadRaf) {
+              cancelAnimationFrame(gamepadRaf);
+              gamepadRaf = 0;
+            }
+          };
+          const pollGamepads = () => {
+            gamepadRaf = 0;
+            const pads = navigator.getGamepads?.() || [];
+            const active = [];
+            for (let i = 0; i < pads.length; i++) {
+              const gp = pads[i];
+              if (!gp || !gp.connected) continue;
+              active.push({
+                index: gp.index,
+                id: gp.id,
+                axes: Array.from(gp.axes),
+                buttons: gp.buttons.map((b) => ({ pressed: b.pressed, value: b.value })),
+              });
+            }
+            window.__rbxGamepadState = active;
+            if (active.length > 0) {
+              gamepadRaf = requestAnimationFrame(pollGamepads);
+            }
+          };
+          const startGamepadLoop = () => {
+            if (!gamepadRaf && hasConnectedGamepad()) {
+              gamepadRaf = requestAnimationFrame(pollGamepads);
+            }
+          };
+          window.__rbxGamepadRumble = (strong, weak, durationMs) => {
+            const pads = navigator.getGamepads?.() || [];
+            const s = Math.max(0, Math.min(1, Number(strong) || 0));
+            const w = Math.max(0, Math.min(1, Number(weak) || 0));
+            const d = Math.max(0, Number(durationMs) || 0);
+            for (let i = 0; i < pads.length; i++) {
+              const gp = pads[i];
+              if (!gp || !gp.connected) continue;
+              gp.vibrationActuator?.playEffect?.('dual-rumble', {
+                startDelay: 0,
+                duration: d,
+                weakMagnitude: w,
+                strongMagnitude: s,
+              })?.catch?.(() => {});
+            }
+          };
+          window.addEventListener('gamepadconnected', startGamepadLoop);
+          window.addEventListener('gamepaddisconnected', () => {
+            if (!hasConnectedGamepad()) {
+              stopGamepadLoop();
+              window.__rbxGamepadState = [];
+            }
+          });
+          if (hasConnectedGamepad()) startGamepadLoop();
+
+          let activeToolSlot = 0;
+          // Keep CSS cursor: none on #canvas so the engine renders a single native cursor with no duplicate OS cursor.
+          window.addEventListener('keydown', (ev) => {
+            if (exited || ev.repeat || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+            const tag = ev.target && ev.target.tagName ? ev.target.tagName.toLowerCase() : '';
+            if (tag === 'input' || tag === 'textarea' || (ev.target && ev.target.isContentEditable)) return;
+            const prevSlot = activeToolSlot;
+            if (ev.code === 'Backspace') {
+              activeToolSlot = 0;
+            } else if (ev.code && /^Digit[1-9]$/.test(ev.code)) {
+              const slot = Number(ev.code.slice(5));
+              activeToolSlot = activeToolSlot === slot ? 0 : slot;
+            }
+            if (activeToolSlot !== prevSlot) {
+              postWtCmd({ type: 'tool_equip', slot: activeToolSlot });
+            }
+          }, { capture: true });
+          const sendToolActivate = (ev) => {
+            if (exited || ev.button !== 0 || !wtCmdChan || isLoadingOverlayVisible()) return;
+            const tgt = ev.target;
+            if (tgt && tgt.tagName && /^(input|textarea|button|a|select)$/i.test(tgt.tagName)) return;
+            const rect = playCanvas ? playCanvas.getBoundingClientRect() : { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight, width: window.innerWidth, height: window.innerHeight };
+            if (rect.width < 1 || rect.height < 1) return;
+            // Ignore clicks inside the bottom Backpack/Hotbar UI band and top CoreGui bar so switching tools never fires the previous tool.
+            if (ev.clientY >= rect.bottom - 96 || ev.clientY <= rect.top + 56) return;
+            const aimX = Math.max(-127, Math.min(127, Math.round(((ev.clientX - rect.left) / (rect.width || 1) - 0.5) * 254)));
+            const aimY = Math.max(-127, Math.min(127, Math.round((0.5 - (ev.clientY - rect.top) / (rect.height || 1)) * 254)));
+            postWtCmd({ type: 'tool_activate', slot: activeToolSlot, aimX, aimY });
+          };
+          window.addEventListener('pointerdown', sendToolActivate, { capture: true });
+          window.addEventListener('pagehide', () => {
+            if (canvasResizeRaf) {
+              window.cancelAnimationFrame(canvasResizeRaf);
+              canvasResizeRaf = 0;
+            }
+            window.removeEventListener('resize', scheduleCanvasBackingStoreSync);
+            window.removeEventListener('message', onStudioWindowMessage);
+            window.removeEventListener('pointerdown', sendToolActivate, { capture: true });
+            document.removeEventListener('visibilitychange', onVisibilityChange);
+            document.removeEventListener('fullscreenchange', onFullscreenChange);
+            try { canvasResizeObserver?.disconnect(); } catch {}
+            try { canvasAttrObserver?.disconnect(); } catch {}
+            stopLiveTelemetryPump();
+            stopGamepadLoop();
+            releaseWakeLock();
+            try { navigator.keyboard?.unlock?.(); } catch {}
+            try { studioLiveChan?.close(); } catch {}
+            try { wtCmdChan?.close(); } catch {}
+          });
+
+          if (studioMode === 'run') {
+            if (playLoadingOverlay) playLoadingOverlay.hidden = true;
+            const wasmOverlay = document.getElementById('loading-overlay');
+            if (wasmOverlay) wasmOverlay.hidden = true;
+            postStudioStage('ready', { runMode: true });
+            return;
+          }
+
+          postStudioStage('loading_engine');
+          setProgress(70, 'Loading engine...');
+          syncCanvasBackingStore();
+          await Promise.all([rewriteReady, loadScript('/rbx/cdn/WasmLoader.js?v=10', true)]);
+          syncCanvasBackingStore();
+          setProgress(100, 'Ready');
+          postStudioStage('ready');
+          playCanvas?.focus({ preventScroll: true });
+
+          // Real Cloudflare Realtime SFU + TURN spatial voice chat (wired by roblox-voice.ts)
+          const safeRoom = roomIdStr.replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 60) || `room-${numericPlaceId}`;
+          const uidForVoice = Number(activeUser.userId || 0) || 0;
+          if (window.__robloxVoice) {
+            void window.__robloxVoice.join({
+              roomId: safeRoom,
+              userId: uidForVoice,
+              displayName: activeUser.displayName || activeUser.username || 'Player',
+              muted: true,
+            });
+          } else {
+            window.__robloxVoiceConfig = {
+              roomId: safeRoom,
+              userId: uidForVoice,
+              displayName: activeUser.displayName || activeUser.username || 'Player',
+            };
+          }
+        })().catch((err) => {
+          showFatalOverlay(err instanceof Error ? err.message : 'Unable to start experience engine.');
+        });
+      })();
+    </script>
+    <script>
+      import { createRobloxVoiceClient } from '../lib/roblox-voice';
+
+      const vcAudioSink = document.getElementById('rbx-vc-audio-sink');
+
+      const voice = createRobloxVoiceClient({
+        audioSink: vcAudioSink,
+      });
+
+      const computeYawFromLook = (lookX?: number, lookZ?: number): number | undefined => {
+        if (
+          typeof lookX === 'number' &&
+          typeof lookZ === 'number' &&
+          Number.isFinite(lookX) &&
+          Number.isFinite(lookZ) &&
+          (Math.abs(lookX) > 1e-4 || Math.abs(lookZ) > 1e-4)
+        ) {
+          return Math.atan2(lookX, lookZ);
+        }
+        return undefined;
+      };
+      const forwardLocalTransform = (d: {
+        x: number; y: number; z: number;
+        lookX?: number; lookY?: number; lookZ?: number;
+        yaw?: number; pose?: string;
+      }) => {
+        const emit = (window as unknown as { __rbxEmitPlayerState?: (s: unknown) => void }).__rbxEmitPlayerState;
+        if (typeof emit !== 'function') return;
+        const yaw = typeof d.yaw === 'number' && Number.isFinite(d.yaw)
+          ? d.yaw
+          : computeYawFromLook(d.lookX, d.lookZ);
+        emit({ x: d.x, y: d.y, z: d.z, yaw, pose: d.pose });
+      };
+      const forwardPeerTransform = (peerId: string, x: number, y: number, z: number, yaw?: number, pose?: string) => {
+        const emitPeer = (window as unknown as { __rbxEmitPeerState?: (id: string, s: unknown) => void }).__rbxEmitPeerState;
+        if (typeof emitPeer !== 'function') return;
+        emitPeer(peerId, { username: peerId, x, y, z, yaw, pose });
+      };
+
+      // Bridge live 3D player & peer positions into WebAudio HRTF listener/panners (80-stud proximity)
+      // and forward transforms to the parent Studio live bridge.
+      const onLocalPos = (ev: Event) => {
+        const d = (ev as CustomEvent<{
+          x: number; y: number; z: number;
+          lookX?: number; lookY?: number; lookZ?: number;
+          yaw?: number; pose?: string;
+        }>).detail;
+        if (d && Number.isFinite(d.x) && Number.isFinite(d.y) && Number.isFinite(d.z)) {
+          voice.updatePosition(d);
+          forwardLocalTransform(d);
+        }
+      };
+      const onPeerPos = (ev: Event) => {
+        const d = (ev as CustomEvent<{
+          peerId: string; x: number; y: number; z: number;
+          yaw?: number; pose?: string;
+        }>).detail;
+        if (d && d.peerId && Number.isFinite(d.x) && Number.isFinite(d.y) && Number.isFinite(d.z)) {
+          voice.setPeerPosition(d.peerId, d.x, d.y, d.z);
+          forwardPeerTransform(d.peerId, d.x, d.y, d.z, d.yaw, d.pose);
+        }
+      };
+      const onVoiceMessage = (ev: MessageEvent) => {
+        if (ev.origin !== window.location.origin) return;
+        const m = ev.data;
+        if (!m || typeof m !== 'object') return;
+        if (m.type === 'voice_position' && Number.isFinite(m.x) && Number.isFinite(m.y) && Number.isFinite(m.z)) {
+          voice.updatePosition({
+            x: m.x,
+            y: m.y,
+            z: m.z,
+            lookX: m.lookX,
+            lookY: m.lookY,
+            lookZ: m.lookZ,
+          });
+          forwardLocalTransform(m);
+        } else if (
+          m.type === 'voice_peer_position' &&
+          typeof m.peerId === 'string' &&
+          Number.isFinite(m.x) &&
+          Number.isFinite(m.y) &&
+          Number.isFinite(m.z)
+        ) {
+          voice.setPeerPosition(m.peerId, m.x, m.y, m.z);
+          forwardPeerTransform(m.peerId, m.x, m.y, m.z, m.yaw, m.pose);
+        }
+      };
+      window.addEventListener('rbx-voice-position', onLocalPos);
+      window.addEventListener('rbx-voice-peer-position', onPeerPos);
+      window.addEventListener('message', onVoiceMessage);
+
+      const winAny = window as unknown as {
+        __robloxVoice?: typeof voice;
+        __robloxVoiceUpdatePos?: (pos: {
+          x: number; y: number; z: number;
+          lookX?: number; lookY?: number; lookZ?: number;
+        }) => void;
+        __robloxVoiceUpdatePeerPos?: (peerId: string, x: number, y: number, z: number) => void;
+        __robloxVoiceConfig?: { roomId?: string; userId?: number; displayName?: string };
+      };
+      winAny.__robloxVoice = voice;
+      winAny.__robloxVoiceUpdatePos = (pos) => voice.updatePosition(pos);
+      winAny.__robloxVoiceUpdatePeerPos = (peerId, x, y, z) => voice.setPeerPosition(peerId, x, y, z);
+
+      const pendingCfg = winAny.__robloxVoiceConfig;
+      if (pendingCfg) {
+        delete winAny.__robloxVoiceConfig;
+        void voice.join({ ...pendingCfg, muted: true });
+      }
+
+      window.addEventListener('pagehide', () => {
+        window.removeEventListener('rbx-voice-position', onLocalPos);
+        window.removeEventListener('rbx-voice-peer-position', onPeerPos);
+        window.removeEventListener('message', onVoiceMessage);
+        void voice.leave();
+      });
+    </script>
+  </body>
+</html>

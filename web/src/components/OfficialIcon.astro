@@ -1,0 +1,235 @@
+---
+import { getOfficialAsset, OFFICIAL_SPRITE_ICONS } from './officialAssets';
+import type { OfficialAssetId, OfficialSpriteIconName } from './officialAssets';
+
+type StandaloneIconId = Extract<
+  OfficialAssetId,
+  | 'roblox-logo'
+  | 'roblox-logo-white'
+  | 'roblox-logo-dark'
+  | 'robux-130'
+  | 'robux-156x169'
+  | 'shopping-cart'
+  | 'filter-menu'
+  | 'expand-arrow'
+  | 'lock'
+  | 'trade-icon'
+  | 'premium-120'
+  | 'ten-percent-more'
+  | 'empty-state-oof-light'
+  | 'empty-state-oof-dark'
+>;
+
+type SafeAttrValue = string | number | boolean | null | undefined;
+
+interface Props {
+  name: OfficialSpriteIconName | StandaloneIconId;
+  size?: number;
+  width?: number;
+  height?: number;
+  alt?: string;
+  title?: string;
+  class?: string;
+  style?: string;
+  loading?: 'lazy' | 'eager';
+  decoding?: 'async' | 'sync' | 'auto';
+  invertInDark?: boolean;
+  id?: string;
+  role?: string;
+  'aria-label'?: string;
+  'aria-hidden'?: 'true' | 'false' | boolean;
+  'aria-describedby'?: string;
+  'aria-labelledby'?: string;
+  [key: `data-${string}`]: SafeAttrValue;
+}
+
+const DARK_MONOCHROME_ICONS = new Set<string>([
+  'roblox-logo',
+  'shopping-cart',
+  'filter-menu',
+  'expand-arrow',
+]);
+
+const {
+  name,
+  size = 18,
+  width,
+  height,
+  alt = '',
+  title,
+  class: className = '',
+  style: customStyle = '',
+  loading = 'lazy',
+  decoding = 'async',
+  invertInDark,
+  id,
+  role,
+  'aria-label': ariaLabel,
+  'aria-hidden': ariaHiddenProp,
+  'aria-describedby': ariaDescribedBy,
+  'aria-labelledby': ariaLabelledBy,
+  ...rest
+} = Astro.props;
+
+const toPositiveInt = (value: number | undefined, fallback: number): number =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? Math.max(1, Math.round(value))
+    : fallback;
+
+const hasExplicitW = typeof width === 'number' && Number.isFinite(width) && width > 0;
+const hasExplicitH = typeof height === 'number' && Number.isFinite(height) && height > 0;
+const safeSize = toPositiveInt(size, 18);
+
+const isSprite = name in OFFICIAL_SPRITE_ICONS;
+const spriteSpec = isSprite ? OFFICIAL_SPRITE_ICONS[name as OfficialSpriteIconName] : null;
+const asset = getOfficialAsset(spriteSpec ? spriteSpec.assetId : (name as StandaloneIconId));
+
+let boxW = hasExplicitW ? toPositiveInt(width, safeSize) : safeSize;
+let boxH = hasExplicitH ? toPositiveInt(height, safeSize) : safeSize;
+if (spriteSpec) {
+  // Keep sprite cells square when only one dimension is given so SVGs with preserveAspectRatio="none" do not stretch.
+  if (hasExplicitW && !hasExplicitH) {
+    boxH = boxW;
+  } else if (hasExplicitH && !hasExplicitW) {
+    boxW = boxH;
+  }
+} else if (asset.width && asset.height && asset.width > 0 && asset.height > 0) {
+  if (hasExplicitW && !hasExplicitH) {
+    boxH = Math.max(1, Math.round((boxW * asset.height) / asset.width));
+  } else if (hasExplicitH && !hasExplicitW) {
+    boxW = Math.max(1, Math.round((boxH * asset.width) / asset.height));
+  }
+}
+
+const sheetW = spriteSpec ? spriteSpec.cols * boxW : boxW;
+const sheetH = spriteSpec ? spriteSpec.rows * boxH : boxH;
+const tx = spriteSpec ? -(spriteSpec.col * boxW) : 0;
+const ty = spriteSpec ? -(spriteSpec.row * boxH) : 0;
+
+const trimOrUndef = (value: string | undefined): string | undefined => {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed === '' ? undefined : trimmed;
+};
+
+const trimmedAlt = trimOrUndef(alt) ?? '';
+const trimmedTitle = trimOrUndef(title);
+const trimmedAriaLabel = trimOrUndef(ariaLabel);
+const trimmedAriaDescribedBy = trimOrUndef(ariaDescribedBy);
+const trimmedAriaLabelledBy = trimOrUndef(ariaLabelledBy);
+const trimmedId = trimOrUndef(id);
+const trimmedRole = trimOrUndef(role);
+const accessibleLabel = trimmedAlt || trimmedAriaLabel || trimmedTitle || '';
+
+const explicitHidden =
+  ariaHiddenProp === true || ariaHiddenProp === 'true'
+    ? true
+    : ariaHiddenProp === false || ariaHiddenProp === 'false'
+      ? false
+      : undefined;
+const isDecorative =
+  explicitHidden !== undefined
+    ? explicitHidden
+    : accessibleLabel === '' && !trimmedAriaLabelledBy;
+
+const safeClass = typeof className === 'string' ? className.trim().replace(/\s+/g, ' ') : '';
+const shouldInvertDark =
+  typeof invertInDark === 'boolean' ? invertInDark : DARK_MONOCHROME_ICONS.has(name);
+const normalizedCustomStyle =
+  typeof customStyle === 'string' ? customStyle.trim().replace(/^;+|;+$/g, '') : '';
+const appendStyle = (base: string): string =>
+  normalizedCustomStyle ? `${base};${normalizedCustomStyle}` : base;
+
+const safeDataAttrs: Record<string, SafeAttrValue> = {};
+for (const [key, value] of Object.entries(rest)) {
+  if (key.startsWith('data-') && value !== undefined && value !== null) {
+    safeDataAttrs[key] = value;
+  }
+}
+
+const resolvedRole = trimmedRole ?? (!isDecorative && spriteSpec ? 'img' : undefined);
+const resolvedAriaLabel =
+  !isDecorative && !trimmedAriaLabelledBy && (spriteSpec || trimmedAriaLabel)
+    ? accessibleLabel || undefined
+    : undefined;
+const resolvedAriaHidden = isDecorative ? 'true' : undefined;
+const spriteClasses = [
+  'rbx-official-sprite',
+  shouldInvertDark ? 'rbx-official-icon--invert-dark' : '',
+  safeClass,
+];
+const iconClasses = [
+  'rbx-official-icon',
+  shouldInvertDark ? 'rbx-official-icon--invert-dark' : '',
+  safeClass,
+];
+---
+{spriteSpec ? (
+  <span
+    id={trimmedId}
+    class:list={spriteClasses}
+    style={appendStyle(
+      `display:inline-block;position:relative;width:${boxW}px;height:${boxH}px;overflow:hidden;vertical-align:middle;flex-shrink:0;line-height:0`,
+    )}
+    role={resolvedRole}
+    title={trimmedTitle}
+    aria-label={resolvedAriaLabel}
+    aria-labelledby={!isDecorative ? trimmedAriaLabelledBy : undefined}
+    aria-hidden={resolvedAriaHidden}
+    aria-describedby={trimmedAriaDescribedBy}
+    {...safeDataAttrs}
+  >
+    <img
+      src={asset.publicUrl}
+      alt=""
+      aria-hidden="true"
+      width={sheetW}
+      height={sheetH}
+      loading={loading}
+      decoding={decoding}
+      draggable="false"
+      style={`display:block;max-width:none;max-height:none;width:${sheetW}px;height:${sheetH}px;transform:translate(${tx}px,${ty}px);user-select:none;pointer-events:none`}
+    />
+  </span>
+) : (
+  <img
+    id={trimmedId}
+    src={asset.publicUrl}
+    alt={isDecorative ? '' : trimmedAlt || accessibleLabel}
+    title={trimmedTitle}
+    width={boxW}
+    height={boxH}
+    loading={loading}
+    decoding={decoding}
+    draggable="false"
+    class:list={iconClasses}
+    style={appendStyle(
+      'display:inline-block;vertical-align:middle;flex-shrink:0;object-fit:contain;user-select:none',
+    )}
+    role={resolvedRole}
+    aria-label={resolvedAriaLabel}
+    aria-labelledby={!isDecorative ? trimmedAriaLabelledBy : undefined}
+    aria-hidden={resolvedAriaHidden}
+    aria-describedby={trimmedAriaDescribedBy}
+    {...safeDataAttrs}
+  />
+)}
+
+<style>
+  :global(:root[data-theme='dark']) .rbx-official-icon--invert-dark,
+  :global(.dark-theme) .rbx-official-icon--invert-dark {
+    filter: invert(1) brightness(1.08);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme='light']):not(.light-theme)) .rbx-official-icon--invert-dark {
+      filter: invert(1) brightness(1.08);
+    }
+  }
+
+  @media print {
+    .rbx-official-icon--invert-dark {
+      filter: none;
+    }
+  }
+</style>

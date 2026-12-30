@@ -1,0 +1,11 @@
+build/
+web/node_modules/
+web/dist/
+web/.astro/
+.DS_Store
+*.o
+*.a
+*.so
+*.dylib
+*.exe
+*.wasm.map
