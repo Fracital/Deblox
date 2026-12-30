@@ -3,6 +3,8 @@
 // and supports Fracital's built-in PKCE /browser-auth flow so signed-in Fracital users can auto-link
 // or sign in with Google, Discord, GitHub, Microsoft, or their Fracital account.
 
+import { resolveApiUrl, resolveAuthMode, resolveWispRelayUrl } from './deblox-config';
+
 export type FracitalProvider = 'google' | 'discord' | 'github' | 'microsoft' | 'fracital';
 
 export interface FracitalSsoResult {
@@ -16,7 +18,6 @@ export interface FracitalSsoResult {
 
 const FRACITAL_ORIGIN = 'https://fracit.al';
 export const FRACITAL_CLIENT_ID = 'roblox-in-net';
-const WISP_URL = 'wss://holywisp.fracit.al/';
 const PKCE_VERIFIER_KEY = 'rbx-fracital-pkce-verifier';
 const PKCE_STATE_KEY = 'rbx-fracital-pkce-state';
 const PKCE_PROVIDER_KEY = 'rbx-fracital-pkce-provider';
@@ -87,7 +88,7 @@ export async function probeFracitalSessionViaStomp(): Promise<{ signedIn: boolea
       const r = await stompFetch(`${FRACITAL_ORIGIN}/api/auth/get-session`, {
         method: 'GET',
         credentials: 'include',
-        headers: { 'X-Fracital-Wisp': WISP_URL },
+        headers: { 'X-Fracital-Wisp': resolveWispRelayUrl() },
       });
       if (r.ok) {
         const data = (await r.json().catch(() => null)) as {
@@ -150,7 +151,7 @@ export async function completeFracitalSsoCallback(): Promise<FracitalSsoResult |
     return null;
   }
 
-  const res = await fetch('/roblox/account/fracital/sso', {
+  const res = await fetch(resolveApiUrl('/roblox/account/fracital/sso'), {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
@@ -161,4 +162,8 @@ export async function completeFracitalSsoCallback(): Promise<FracitalSsoResult |
     return { ok: false, error: data.error || `Fracital sign-in failed (${res.status})` };
   }
   return { ...data, ok: true };
+}
+
+export function getFracitalAuthMode(): 'upstream-wisp' | 'fracital-central' {
+  return resolveAuthMode();
 }

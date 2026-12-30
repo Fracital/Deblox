@@ -1,5 +1,6 @@
 import { AccountApi, AvatarApi, ChatApi, MarketApi, SocialApi, Wave3Api, escapeHtml, formatCompact } from './api';
 import type { AccountSession, FriendEntry } from './api';
+import { resolveApiUrl, resolveAuthMode } from './deblox-config';
 import { avatarStateTo3DOptions, renderAvatarHeadshotDataUrl } from './avatar_3d';
 import { fetchAccountMe } from './guest';
 import { initParityInteractions, showParityToast, MOTION, effectiveDuration } from './interactions';
@@ -213,7 +214,7 @@ async function hydrateLiveSessionAvatar(sess: AccountSession, label: string): Pr
     }
     setSessionAvatarImgSrc(dataUrl, label);
     if (dataUrl.startsWith('data:image/png;base64,') && dataUrl.length <= 128 * 1024) {
-      void fetch('/roblox/avatar/headshot', {
+      void fetch(resolveApiUrl('/roblox/avatar/headshot'), {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -314,7 +315,7 @@ function connectChatRealtime(): void {
   void (async () => {
     let wsPath = '/roblox/chat/ws';
     try {
-      const ticketRes = await fetch('/roblox/chat/ws-ticket', {
+      const ticketRes = await fetch(resolveApiUrl('/roblox/chat/ws-ticket'), {
         method: 'POST',
         credentials: 'include',
         headers: { Accept: 'application/json' },
@@ -331,7 +332,10 @@ function connectChatRealtime(): void {
       // fall back to polling/default path below
     }
 
-    const wsUrl = `${proto}${window.location.host}${wsPath}`;
+    const resolvedWs = resolveApiUrl(wsPath);
+    const wsUrl = /^(https?|wss?):\/\//i.test(resolvedWs)
+      ? resolvedWs.replace(/^http/i, 'ws')
+      : `${proto}${window.location.host}${resolvedWs}`;
     try {
       const ws = new WebSocket(wsUrl);
       chatWs = ws;
@@ -690,6 +694,7 @@ function mountChatDrawerPartyControls(): void {
 
 export function initShell(): void {
   initParityInteractions();
+  document.documentElement.dataset.authMode = resolveAuthMode();
   window.rbxToast = showToast;
   window.rbxOpenAuthModal = openAuthModal;
   mountChatDrawerPartyControls();

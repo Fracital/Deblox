@@ -10,7 +10,7 @@ import {
   buildDocTabContextMenu,
   buildCommandBarContextMenu,
 } from './studio-menus';
-import iconMapRaw from '../../../../docs/studio-0578-icon-map.json';
+import iconMapRaw from '../../../docs/studio-0578-icon-map.json';
 import {
   renderStudioModal,
   renderContextMenu,

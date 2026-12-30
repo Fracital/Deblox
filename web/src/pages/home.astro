@@ -737,7 +737,7 @@ import Shell from '../layouts/Shell.astro';
         idKey: String(g.placeId),
         href: `/games/${encodeURIComponent(String(g.placeId))}`,
         title: g.name || `Place ${g.placeId}`,
-        creator: g.creator || 'ROBLOX',
+        creator: g.creator || 'Deblox',
         iconUrl,
         thumbUrl,
         ratingPct: null,
@@ -758,7 +758,7 @@ import Shell from '../layouts/Shell.astro';
         idKey: String(entry.placeId),
         href: `/games/${encodeURIComponent(String(entry.placeId))}`,
         title: entry.title || `Place ${entry.placeId}`,
-        creator: entry.creator || 'ROBLOX',
+        creator: entry.creator || 'Deblox',
         iconUrl,
         thumbUrl,
         ratingPct: null,
@@ -827,7 +827,7 @@ import Shell from '../layouts/Shell.astro';
       const words = title.trim().split(/\s+/).filter(Boolean);
       if (words.length >= 2) return (words[0]![0]! + words[1]![0]!).toUpperCase();
       if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
-      return 'RB';
+      return 'DB';
     }
 
     function cardFallbackBg(key: string): string {

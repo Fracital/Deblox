@@ -22,8 +22,11 @@ const isActive = (prefix: string) => activePath === prefix || activePath.startsW
       <RobloxIcon name="menu" size={20} />
     </button>
 
-    <a href="/home" class="rbx-logo-link" aria-label="Roblox Home">
-      <RobloxIcon name="roblox-tilt" size={26} />
+    <a href="/home" class="rbx-logo-link" aria-label="Deblox Home">
+      <svg viewBox="0 0 36 36" width="26" height="26" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="dbx-logo-mark">
+        <path d="M8.6 1.5L34.5 8.4L27.6 34.3L1.7 27.4L8.6 1.5Z" fill="currentColor" />
+        <path d="M14.8 13.0L22.9 15.2L20.7 23.3L12.6 21.1L14.8 13.0Z" class="dbx-logo-mark-hole" />
+      </svg>
     </a>
 
     <nav aria-label="Primary navigation">
@@ -71,7 +74,7 @@ const isActive = (prefix: string) => activePath === prefix || activePath.startsW
         placeholder="Search"
         autocomplete="off"
         spellcheck="false"
-        aria-label="Search Roblox"
+        aria-label="Search Deblox"
         aria-autocomplete="list"
         aria-controls="rbx-search-dropdown"
       />
@@ -168,6 +171,100 @@ const isActive = (prefix: string) => activePath === prefix || activePath.startsW
       </div>
     </div>
 
+    <div class="dbx-backend-wrap">
+      <button
+        id="deblox-backend-btn"
+        type="button"
+        class="dbx-backend-btn"
+        aria-haspopup="dialog"
+        aria-expanded="false"
+        aria-controls="deblox-backend-popover"
+        title="Backend & Wisp Relay Settings"
+      >
+        <span id="deblox-backend-dot" class="dbx-backend-dot" data-mode="serverless" aria-hidden="true"></span>
+        <span id="deblox-backend-label" class="dbx-backend-label">Wisp</span>
+      </button>
+
+      <div
+        id="deblox-backend-popover"
+        class="rbx-user-menu dbx-backend-popover"
+        role="dialog"
+        aria-label="Backend and Wisp Relay Settings"
+        data-open="false"
+        aria-hidden="true"
+      >
+        <div class="dbx-backend-head">
+          <span class="dbx-backend-title">Backend &amp; Relay</span>
+          <span id="deblox-mode-badge" class="dbx-mode-badge" data-mode="serverless">Serverless</span>
+        </div>
+
+        <div class="dbx-backend-auth-row">
+          <span class="dbx-backend-meta-label">Auth mode</span>
+          <code id="deblox-auth-badge" class="dbx-auth-badge">upstream-wisp</code>
+        </div>
+
+        <div class="dbx-backend-field">
+          <span class="dbx-backend-field-label">Connection Mode</span>
+          <div class="dbx-mode-toggle" role="group" aria-label="Backend mode">
+            <button
+              id="deblox-mode-serverless"
+              type="button"
+              class="dbx-mode-btn"
+              data-mode-option="serverless"
+              aria-pressed="true"
+            >
+              Serverless (Wisp Relay)
+            </button>
+            <button
+              id="deblox-mode-custom"
+              type="button"
+              class="dbx-mode-btn"
+              data-mode-option="custom"
+              aria-pressed="false"
+            >
+              Custom Backend
+            </button>
+          </div>
+        </div>
+
+        <div class="dbx-backend-field">
+          <label class="dbx-backend-field-label" for="deblox-wisp-input">Wisp Relay URL</label>
+          <input
+            id="deblox-wisp-input"
+            type="url"
+            class="dbx-backend-input"
+            placeholder="https://anura.pro/"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </div>
+
+        <div class="dbx-backend-field" id="deblox-backend-url-group">
+          <label class="dbx-backend-field-label" for="deblox-backend-input">Custom Backend URL</label>
+          <input
+            id="deblox-backend-input"
+            type="url"
+            class="dbx-backend-input"
+            placeholder="https://roblox.in.net"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <div class="dbx-preset-row" role="group" aria-label="Backend presets">
+            <button type="button" class="dbx-preset-btn" data-backend-preset="https://roblox.in.net">roblox.in.net</button>
+            <button type="button" class="dbx-preset-btn" data-backend-preset="https://roblox.com">roblox.com</button>
+            <button type="button" class="dbx-preset-btn" data-backend-preset="https://fracit.al">fracit.al</button>
+          </div>
+        </div>
+
+        <p id="deblox-backend-status" class="dbx-backend-status" aria-live="polite"></p>
+
+        <div class="dbx-backend-actions">
+          <button id="deblox-backend-reset" type="button" class="dbx-backend-action dbx-backend-action--secondary">Reset</button>
+          <button id="deblox-backend-apply" type="button" class="dbx-backend-action dbx-backend-action--primary">Apply</button>
+        </div>
+      </div>
+    </div>
+
     <button
       id="rbx-theme-toggle"
       type="button"
@@ -256,6 +353,14 @@ const isActive = (prefix: string) => activePath === prefix || activePath.startsW
 <script>
   import { ChatApi, MarketApi, SocialApi, TixApi, Wave3Api, formatCompact } from '../lib/api';
   import type { AccountSession } from '../lib/api';
+  import {
+    getDebloxConfig,
+    resetDebloxConfig,
+    resolveAuthMode,
+    setDebloxConfig,
+    subscribeDebloxConfig,
+  } from '../lib/deblox-config';
+  import type { DebloxBackendMode, DebloxConfig } from '../lib/deblox-config';
 
   const THEME_KEY = 'rbx-theme';
   const CHAT_READ_KEY = 'rbx-chat-read-v1';
@@ -677,6 +782,133 @@ const isActive = (prefix: string) => activePath === prefix || activePath.startsW
     });
   }
 
+  function bindDebloxBackendSwitcher(): void {
+    const btn = document.getElementById('deblox-backend-btn') as HTMLButtonElement | null;
+    const popover = document.getElementById('deblox-backend-popover');
+    const dot = document.getElementById('deblox-backend-dot');
+    const label = document.getElementById('deblox-backend-label');
+    const modeBadge = document.getElementById('deblox-mode-badge');
+    const authBadge = document.getElementById('deblox-auth-badge');
+    const serverlessBtn = document.getElementById('deblox-mode-serverless') as HTMLButtonElement | null;
+    const customBtn = document.getElementById('deblox-mode-custom') as HTMLButtonElement | null;
+    const wispInput = document.getElementById('deblox-wisp-input') as HTMLInputElement | null;
+    const backendInput = document.getElementById('deblox-backend-input') as HTMLInputElement | null;
+    const backendGroup = document.getElementById('deblox-backend-url-group');
+    const statusEl = document.getElementById('deblox-backend-status');
+    const applyBtn = document.getElementById('deblox-backend-apply') as HTMLButtonElement | null;
+    const resetBtn = document.getElementById('deblox-backend-reset') as HTMLButtonElement | null;
+    const presetBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-backend-preset]'));
+    if (!btn || !popover) return;
+
+    let draftMode: DebloxBackendMode = getDebloxConfig().mode;
+
+    function syncDraftModeButtons(mode: DebloxBackendMode): void {
+      draftMode = mode;
+      const isCustom = mode === 'custom';
+      if (serverlessBtn) serverlessBtn.setAttribute('aria-pressed', isCustom ? 'false' : 'true');
+      if (customBtn) customBtn.setAttribute('aria-pressed', isCustom ? 'true' : 'false');
+      if (backendGroup) backendGroup.dataset.active = isCustom ? 'true' : 'false';
+      presetBtns.forEach((pBtn) => {
+        const presetUrl = (pBtn.dataset.backendPreset || '').replace(/\/+$/, '');
+        const currentUrl = (backendInput?.value || '').trim().replace(/\/+$/, '');
+        pBtn.setAttribute('aria-pressed', isCustom && presetUrl !== '' && presetUrl === currentUrl ? 'true' : 'false');
+      });
+    }
+
+    function renderConfigState(cfg: DebloxConfig): void {
+      const authMode = resolveAuthMode();
+      const isCustom = cfg.mode === 'custom';
+      if (dot) dot.dataset.mode = cfg.mode;
+      if (label) label.textContent = isCustom ? 'Custom' : 'Wisp';
+      if (modeBadge) {
+        modeBadge.dataset.mode = cfg.mode;
+        modeBadge.textContent = isCustom ? 'Custom' : 'Serverless';
+      }
+      if (authBadge) authBadge.textContent = authMode;
+      if (wispInput) wispInput.value = cfg.wispRelayUrl;
+      if (backendInput) backendInput.value = cfg.backendUrl;
+      syncDraftModeButtons(cfg.mode);
+      if (statusEl) {
+        statusEl.textContent = isCustom
+          ? `Active: ${cfg.backendUrl || 'custom backend'} (${authMode})`
+          : `Active: ${cfg.wispRelayUrl} (${authMode})`;
+      }
+    }
+
+    function setOpen(open: boolean): void {
+      popover!.dataset.open = open ? 'true' : 'false';
+      popover!.setAttribute('aria-hidden', open ? 'false' : 'true');
+      btn!.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) {
+        renderConfigState(getDebloxConfig());
+      }
+    }
+
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const next = popover.dataset.open !== 'true';
+      setOpen(next);
+    });
+
+    popover.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+    });
+
+    document.addEventListener('click', (ev) => {
+      if (popover.dataset.open !== 'true') return;
+      const target = ev.target as Node | null;
+      if (target && (popover.contains(target) || btn.contains(target))) return;
+      setOpen(false);
+    });
+
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && popover.dataset.open === 'true') {
+        setOpen(false);
+        btn.focus();
+      }
+    });
+
+    serverlessBtn?.addEventListener('click', () => syncDraftModeButtons('serverless'));
+    customBtn?.addEventListener('click', () => syncDraftModeButtons('custom'));
+
+    presetBtns.forEach((pBtn) => {
+      pBtn.addEventListener('click', () => {
+        const presetUrl = pBtn.dataset.backendPreset || '';
+        if (backendInput) backendInput.value = presetUrl;
+        syncDraftModeButtons('custom');
+      });
+    });
+
+    backendInput?.addEventListener('input', () => {
+      syncDraftModeButtons(draftMode);
+    });
+
+    applyBtn?.addEventListener('click', () => {
+      const nextCfg = setDebloxConfig({
+        mode: draftMode,
+        wispRelayUrl: (wispInput?.value || '').trim(),
+        backendUrl: (backendInput?.value || '').trim(),
+      });
+      renderConfigState(nextCfg);
+      window.rbxToast?.(
+        nextCfg.mode === 'custom'
+          ? `Switched to custom backend (${resolveAuthMode()})`
+          : `Switched to serverless Wisp relay (${resolveAuthMode()})`,
+        'success',
+      );
+      setOpen(false);
+    });
+
+    resetBtn?.addEventListener('click', () => {
+      const nextCfg = resetDebloxConfig();
+      renderConfigState(nextCfg);
+      window.rbxToast?.('Reset Deblox backend settings to defaults.', 'info');
+    });
+
+    renderConfigState(getDebloxConfig());
+    subscribeDebloxConfig(renderConfigState);
+  }
+
   function initTopNav(): void {
     // Sync initial theme button state
     applyTheme(getCurrentTheme(), false);
@@ -690,6 +922,7 @@ const isActive = (prefix: string) => activePath === prefix || activePath.startsW
     bindSearchEnhancements();
     bindChatToggle();
     bindMarkAllNotificationsRead();
+    bindDebloxBackendSwitcher();
     hydrateAccountMenuHeader();
 
     // Sync balances/badges when page loads authenticated
@@ -811,6 +1044,341 @@ const isActive = (prefix: string) => activePath === prefix || activePath.startsW
 </script>
 
 <style is:global>
+  /* ---- Deblox Logo Mark ---- */
+  .dbx-logo-mark {
+    display: block;
+    color: var(--rbx-text-primary, #191b1d);
+  }
+
+  .dbx-logo-mark-hole {
+    fill: var(--rbx-surface, #ffffff);
+  }
+
+  :root[data-theme='dark'] .dbx-logo-mark {
+    color: #ffffff;
+  }
+
+  :root[data-theme='dark'] .dbx-logo-mark-hole {
+    fill: var(--rbx-surface, #1f2226);
+  }
+
+  /* ---- Deblox Backend & Wisp Relay Switcher ---- */
+  .dbx-backend-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .dbx-backend-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid var(--rbx-border, #d4d7dd);
+    background: var(--rbx-surface, #f7f7f8);
+    color: var(--rbx-text-primary, #191b1d);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+  }
+
+  .dbx-backend-btn:hover {
+    background: var(--rbx-pill-hover, #eceef1);
+    border-color: var(--rbx-text-muted, #8c919b);
+  }
+
+  .dbx-backend-btn:focus-visible {
+    outline: 2px solid var(--rbx-accent, #335fff);
+    outline-offset: 2px;
+  }
+
+  .dbx-backend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #00b06f;
+    flex: 0 0 8px;
+  }
+
+  .dbx-backend-dot[data-mode='custom'] {
+    background: #335fff;
+  }
+
+  .dbx-backend-popover {
+    width: 312px;
+    max-width: calc(100vw - 20px);
+    padding: 12px;
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    right: 0;
+  }
+
+  .dbx-backend-popover[data-open='true'] {
+    display: flex;
+  }
+
+  .dbx-backend-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--rbx-border, #e3e5e8);
+  }
+
+  .dbx-backend-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--rbx-text-primary, #191b1d);
+  }
+
+  .dbx-mode-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    background: rgba(0, 176, 111, 0.14);
+    color: #008444;
+    border: 1px solid rgba(0, 176, 111, 0.35);
+  }
+
+  .dbx-mode-badge[data-mode='custom'] {
+    background: rgba(51, 95, 255, 0.14);
+    color: #274fd8;
+    border-color: rgba(51, 95, 255, 0.35);
+  }
+
+  .dbx-backend-auth-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11px;
+  }
+
+  .dbx-backend-meta-label {
+    color: var(--rbx-text-muted, #606162);
+    font-weight: 600;
+  }
+
+  .dbx-auth-badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: var(--rbx-bg, #f2f4f5);
+    color: var(--rbx-text-primary, #191b1d);
+    border: 1px solid var(--rbx-border, #d4d7dd);
+  }
+
+  .dbx-backend-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .dbx-backend-field-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--rbx-text-secondary, #494d5a);
+  }
+
+  .dbx-mode-toggle {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 8px;
+    border: 1px solid var(--rbx-border, #d4d7dd);
+    background: var(--rbx-bg, #f2f4f5);
+  }
+
+  .dbx-mode-btn {
+    border: 0;
+    border-radius: 6px;
+    padding: 6px 6px;
+    font-size: 11px;
+    font-weight: 700;
+    background: transparent;
+    color: var(--rbx-text-secondary, #494d5a);
+    cursor: pointer;
+    line-height: 1.2;
+    text-align: center;
+  }
+
+  .dbx-mode-btn[aria-pressed='true'] {
+    background: var(--rbx-accent, #335fff);
+    color: #ffffff;
+  }
+
+  .dbx-backend-input {
+    width: 100%;
+    height: 32px;
+    padding: 0 9px;
+    border-radius: 6px;
+    border: 1px solid var(--rbx-border-strong, #c7cbd1);
+    background: var(--rbx-bg, #ffffff);
+    color: var(--rbx-text-primary, #191b1d);
+    font-size: 12px;
+    box-sizing: border-box;
+  }
+
+  .dbx-backend-input:focus {
+    outline: 2px solid var(--rbx-accent, #335fff);
+    outline-offset: 0;
+    border-color: var(--rbx-accent, #335fff);
+  }
+
+  .dbx-preset-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 2px;
+  }
+
+  .dbx-preset-btn {
+    border: 1px solid var(--rbx-border, #d4d7dd);
+    border-radius: 999px;
+    padding: 3px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--rbx-surface, #f7f7f8);
+    color: var(--rbx-text-secondary, #494d5a);
+    cursor: pointer;
+  }
+
+  .dbx-preset-btn:hover {
+    border-color: var(--rbx-accent, #335fff);
+    color: var(--rbx-text-primary, #191b1d);
+  }
+
+  .dbx-preset-btn[aria-pressed='true'] {
+    background: rgba(51, 95, 255, 0.14);
+    border-color: var(--rbx-accent, #335fff);
+    color: #274fd8;
+  }
+
+  .dbx-backend-status {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.35;
+    color: var(--rbx-text-muted, #606162);
+    word-break: break-word;
+  }
+
+  .dbx-backend-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 4px;
+    border-top: 1px solid var(--rbx-border, #e3e5e8);
+  }
+
+  .dbx-backend-action {
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid var(--rbx-border, #d4d7dd);
+  }
+
+  .dbx-backend-action--secondary {
+    background: transparent;
+    color: var(--rbx-text-secondary, #494d5a);
+  }
+
+  .dbx-backend-action--secondary:hover {
+    background: var(--rbx-pill-hover, #eceef1);
+    color: var(--rbx-text-primary, #191b1d);
+  }
+
+  .dbx-backend-action--primary {
+    border-color: var(--rbx-accent, #335fff);
+    background: var(--rbx-accent, #335fff);
+    color: #ffffff;
+  }
+
+  .dbx-backend-action--primary:hover {
+    background: #274fd8;
+  }
+
+  :root[data-theme='dark'] .dbx-backend-btn {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: var(--rbx-border, #393b3d);
+    color: var(--rbx-text-primary, #f2f4f5);
+  }
+
+  :root[data-theme='dark'] .dbx-backend-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.3);
+  }
+
+  :root[data-theme='dark'] .dbx-mode-badge {
+    background: rgba(0, 176, 111, 0.2);
+    color: #6df0b9;
+    border-color: rgba(0, 176, 111, 0.45);
+  }
+
+  :root[data-theme='dark'] .dbx-mode-badge[data-mode='custom'] {
+    background: rgba(51, 95, 255, 0.22);
+    color: #9ab5ff;
+    border-color: rgba(102, 153, 255, 0.45);
+  }
+
+  :root[data-theme='dark'] .dbx-auth-badge,
+  :root[data-theme='dark'] .dbx-mode-toggle,
+  :root[data-theme='dark'] .dbx-backend-input {
+    background: rgba(0, 0, 0, 0.28);
+    border-color: var(--rbx-border, #393b3d);
+    color: var(--rbx-text-primary, #f2f4f5);
+  }
+
+  :root[data-theme='dark'] .dbx-preset-btn {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: var(--rbx-border, #393b3d);
+    color: var(--rbx-text-secondary, #d5d7dd);
+  }
+
+  :root[data-theme='dark'] .dbx-preset-btn[aria-pressed='true'] {
+    background: rgba(51, 95, 255, 0.24);
+    border-color: #6b93ff;
+    color: #b7cbff;
+  }
+
+  :root[data-theme='dark'] .dbx-backend-action--secondary {
+    border-color: var(--rbx-border, #393b3d);
+    color: var(--rbx-text-secondary, #d5d7dd);
+  }
+
+  :root[data-theme='dark'] .dbx-backend-action--secondary:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+  }
+
+  @media (max-width: 640px) {
+    .dbx-backend-label {
+      display: none;
+    }
+
+    .dbx-backend-btn {
+      width: 30px;
+      padding: 0;
+      justify-content: center;
+    }
+  }
+
   /* ---- TopNav Theme Toggle ---- */
   .rbx-theme-toggle .rbx-theme-icon-sun {
     display: none;

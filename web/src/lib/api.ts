@@ -6,6 +6,8 @@
  *  - src/apps/rcc_rooms.c       (/rcc/rooms*, /rcc/places*)
  */
 
+import { resolveApiUrl } from './deblox-config';
+
 export class ApiError extends Error {
   status: number;
   body: unknown;
@@ -30,7 +32,7 @@ export async function apiFetch<T>(
     headers.set('Accept', 'application/json');
   }
 
-  const res = await fetch(path, {
+  const res = await fetch(resolveApiUrl(path), {
     credentials: 'include',
     ...init,
     headers,
@@ -538,7 +540,7 @@ export interface RccPlaceEntry {
 export const RccApi = {
   listPlaces: () => apiFetch<{ places: Array<string | RccPlaceEntry> }>('/rcc/places'),
   uploadPlace: async (name: string, file: File | Blob) => {
-    const res = await fetch(`/rcc/places/${encodeURIComponent(name)}`, {
+    const res = await fetch(resolveApiUrl(`/rcc/places/${encodeURIComponent(name)}`), {
       method: 'POST',
       credentials: 'include',
       headers: {

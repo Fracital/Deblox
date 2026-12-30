@@ -3,7 +3,7 @@
  * from /home/dev/src/roblox-studio-recon/.
  */
 import './studio-panels.css';
-import iconMapRaw from '../../../../docs/studio-0578-icon-map.json';
+import iconMapRaw from '../../../docs/studio-0578-icon-map.json';
 import {
   REFLECTION_EXPLORER_IMAGE_INDEX,
   matchesExplorerFilter,

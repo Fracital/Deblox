@@ -91,13 +91,12 @@ const years = Array.from({ length: 100 }, (_, i) => currentYear - i);
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#0b0d12" />
     <meta name="color-scheme" content="dark" />
-    <meta name="description" content="Roblox is a global platform that brings people together through play. Sign up and start having fun." />
+    <meta name="description" content="Deblox is a browser platform that brings people together through play via serverless Wisp relay or custom backend. Sign up and start having fun." />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icons/roblox/official/favicon.ico" sizes="any" />
     <link rel="icon" type="image/svg+xml" href="/icons/roblox/official/roblox-logo-white.svg" />
     <link rel="apple-touch-icon" href="/icons/roblox/official/favicon-apple-touch-icon.png" />
-    <link rel="canonical" href="https://roblox.int.eli.gift/" />
-    <title>Roblox</title>
+    <title>Deblox</title>
     <script is:inline>
       (function () {
         var params = new URLSearchParams(window.location.search);
@@ -154,8 +153,11 @@ const years = Array.from({ length: 100 }, (_, i) => currentYear - i);
 
       <!-- Top Bar -->
       <header class="rbx-lander-topbar">
-        <a href="/home" class="rbx-lander-top-brand" aria-label="Explore Roblox Experiences">
-          <OfficialAsset id="roblox-logo-white" width={24} height={24} loading="eager" alt="" />
+        <a href="/home" class="rbx-lander-top-brand" aria-label="Explore Deblox Experiences">
+          <svg viewBox="0 0 36 36" width="24" height="24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M8.6 1.5L34.5 8.4L27.6 34.3L1.7 27.4L8.6 1.5Z" fill="#ffffff" />
+            <path d="M14.8 13.0L22.9 15.2L20.7 23.3L12.6 21.1L14.8 13.0Z" fill="#0b0d12" />
+          </svg>
         </a>
         <nav class="rbx-lander-top-nav" aria-label="Quick navigation">
           <a href="/home" class="rbx-lander-top-link">Explore</a>
@@ -172,8 +174,8 @@ const years = Array.from({ length: 100 }, (_, i) => currentYear - i);
 
       <!-- Centered Wordmark + Signup Card -->
       <main class="rbx-lander-hero">
-        <div class="rbx-wordmark" aria-label="ROBLOX">
-          <OfficialWordmark variant="white" width={235} height={44} class="rbx-wordmark-svg" />
+        <div class="rbx-wordmark" aria-label="DEBLOX">
+          <OfficialWordmark variant="white" width={235} height={44} alt="DEBLOX" class="rbx-wordmark-svg" />
         </div>
 
         <section class="rbx-signup-card" aria-labelledby="lander-signup-heading">
@@ -324,7 +326,7 @@ const years = Array.from({ length: 100 }, (_, i) => currentYear - i);
         <div class="rbx-lander-studio-strip">
           <div class="rbx-lander-studio-copy">
             <h3>Build your own experience</h3>
-            <p>Launch Roblox Studio directly in your browser to create, script, and publish worlds.</p>
+            <p>Launch Deblox Studio directly in your browser to create, script, and publish worlds.</p>
           </div>
           <div class="rbx-lander-studio-actions">
             <a href="/studio" class="rbx-lander-studio-btn rbx-lander-studio-btn--primary">Launch Studio</a>
@@ -334,7 +336,7 @@ const years = Array.from({ length: 100 }, (_, i) => currentYear - i);
       </div>
     </section>
 
-    <!-- Complete Roblox Footer -->
+    <!-- Deblox Footer -->
     <footer class="rbx-lander-footer">
       <div class="rbx-lander-footer-inner">
         <nav class="rbx-lander-footer-links" aria-label="Footer">
@@ -365,7 +367,7 @@ const years = Array.from({ length: 100 }, (_, i) => currentYear - i);
             </select>
           </div>
           <div>
-            &copy;2026 Roblox Corporation. Roblox, the Roblox logo and Powering Imagination are among our registered and unregistered trademarks in the U.S. and other countries.
+            &copy;2026 Deblox. Independent browser platform supporting serverless Wisp relay and custom backend modes. Not affiliated with Roblox Corporation.
           </div>
         </div>
       </div>

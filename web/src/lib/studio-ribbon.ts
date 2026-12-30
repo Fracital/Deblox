@@ -4,7 +4,7 @@
  * and theme variables from studio-ui-shell.css.
  */
 import './studio-ribbon.css';
-import iconMapRaw from '../../../../docs/studio-0578-icon-map.json';
+import iconMapRaw from '../../../docs/studio-0578-icon-map.json';
 
 export interface StudioRibbonApi {
   runCommand(id: string, args?: unknown): void;

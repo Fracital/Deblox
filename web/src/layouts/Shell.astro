@@ -28,14 +28,14 @@ const {
   title,
   activePath = Astro.url.pathname,
   hideSidebar = false,
-  description = 'Roblox is the ultimate virtual universe that lets you create, share experiences with friends, and be anything you can imagine.',
+  description = 'Deblox is a browser-based block universe powered by a serverless Wisp relay or custom backend. Create, play, and share experiences with friends.',
   image = '/icons/icon-512.png',
   ogType = 'website',
   noIndex = false,
   canonicalPath = Astro.url.pathname,
 } = Astro.props;
 
-const fullTitle = `${title} - Roblox`;
+const fullTitle = `${title} - Deblox`;
 const canonicalUrl = Astro.site ? new URL(canonicalPath, Astro.site).toString() : canonicalPath;
 const ogImageUrl = Astro.site ? new URL(image, Astro.site).toString() : image;
 ---
@@ -49,7 +49,7 @@ const ogImageUrl = Astro.site ? new URL(image, Astro.site).toString() : image;
     <meta name="description" content={description} />
     {noIndex && <meta name="robots" content="noindex, nofollow" />}
     <link rel="canonical" href={canonicalUrl} />
-    <meta property="og:site_name" content="Roblox" />
+    <meta property="og:site_name" content="Deblox" />
     <meta property="og:type" content={ogType} />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
@@ -233,12 +233,26 @@ const ogImageUrl = Astro.site ? new URL(image, Astro.site).toString() : image;
       import { initExperimentalBanner } from '../lib/experimental';
       import { initRobloxAdSlots } from '../lib/ads';
       import { TixApi, formatCompact } from '../lib/api';
+      import {
+        getDebloxConfig,
+        resolveAuthMode,
+        subscribeDebloxConfig,
+      } from '../lib/deblox-config';
       import { getVoiceCallManager } from '../lib/roblox-voice';
       import type { VoiceCallManagerState } from '../lib/roblox-voice';
       initShell();
       initGuestModals();
       initExperimentalBanner();
       initRobloxAdSlots();
+
+      function syncDebloxRootDataset(): void {
+        const cfg = getDebloxConfig();
+        const root = document.documentElement;
+        root.dataset.debloxMode = cfg.mode;
+        root.dataset.debloxAuthMode = resolveAuthMode();
+      }
+      syncDebloxRootDataset();
+      subscribeDebloxConfig(syncDebloxRootDataset);
 
       function applyShellTheme(theme: 'dark' | 'light'): void {
         const root = document.documentElement;

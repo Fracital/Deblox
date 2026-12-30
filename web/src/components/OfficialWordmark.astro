@@ -1,6 +1,4 @@
 ---
-import OfficialAsset from './OfficialAsset.astro';
-
 interface Props {
   variant?: 'white' | 'dark' | 'default' | 'auto';
   width?: number;
@@ -15,62 +13,102 @@ const {
   width = 235,
   height = 44,
   class: className = '',
-  alt = 'ROBLOX',
+  alt = 'DEBLOX',
   loading = 'eager',
 } = Astro.props;
+
+const variantClass =
+  variant === 'white'
+    ? 'dbx-wordmark--white'
+    : variant === 'dark'
+      ? 'dbx-wordmark--dark'
+      : variant === 'default'
+        ? 'dbx-wordmark--default'
+        : 'dbx-wordmark--auto';
 ---
-{variant === 'auto' ? (
-  <span class={`rbx-official-wordmark-auto${className ? ` ${className}` : ''}`}>
-    <OfficialAsset
-      id="roblox-wordmark-dark"
-      alt={alt}
-      width={width}
-      height={height}
-      loading={loading}
-      class="rbx-official-wordmark-light"
-    />
-    <OfficialAsset
-      id="roblox-wordmark-white"
-      alt={alt}
-      width={width}
-      height={height}
-      loading={loading}
-      class="rbx-official-wordmark-dark"
-    />
-  </span>
-) : (
-  <OfficialAsset
-    id={
-      variant === 'white'
-        ? 'roblox-wordmark-white'
-        : variant === 'dark'
-          ? 'roblox-wordmark-dark'
-          : 'roblox-wordmark'
-    }
-    alt={alt}
+<span
+  class={`dbx-wordmark ${variantClass}${className ? ` ${className}` : ''}`}
+  role="img"
+  aria-label={alt}
+  data-loading={loading}
+  style={`width:${width}px;height:${height}px`}
+>
+  <svg
+    viewBox="0 0 235 44"
     width={width}
     height={height}
-    loading={loading}
-    class={className}
-  />
-)}
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    aria-hidden="true"
+  >
+    <g transform="translate(4 3)">
+      <path
+        d="M9.6 2.5L36.2 9.6L29.1 36.2L2.5 29.1L9.6 2.5Z"
+        fill="currentColor"
+      />
+      <path
+        d="M16.1 14.3L24.4 16.5L22.2 24.8L13.9 22.6L16.1 14.3Z"
+        class="dbx-wordmark-hole"
+      />
+    </g>
+    <text
+      x="52"
+      y="32"
+      fill="currentColor"
+      font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+      font-size="31"
+      font-weight="900"
+      letter-spacing="2.2"
+    >DEBLOX</text>
+  </svg>
+</span>
 
 <style is:global>
-  .rbx-official-wordmark-auto {
+  .dbx-wordmark {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    line-height: 0;
+    max-width: 100%;
   }
 
-  .rbx-official-wordmark-dark {
-    display: none;
-  }
-
-  html[data-theme='dark'] .rbx-official-wordmark-light {
-    display: none;
-  }
-
-  html[data-theme='dark'] .rbx-official-wordmark-dark {
+  .dbx-wordmark svg {
     display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .dbx-wordmark--white {
+    color: #ffffff;
+  }
+
+  .dbx-wordmark--white .dbx-wordmark-hole {
+    fill: #0b0d12;
+  }
+
+  .dbx-wordmark--dark,
+  .dbx-wordmark--default {
+    color: #191b1d;
+  }
+
+  .dbx-wordmark--dark .dbx-wordmark-hole,
+  .dbx-wordmark--default .dbx-wordmark-hole {
+    fill: #ffffff;
+  }
+
+  .dbx-wordmark--auto {
+    color: #191b1d;
+  }
+
+  .dbx-wordmark--auto .dbx-wordmark-hole {
+    fill: #ffffff;
+  }
+
+  html[data-theme='dark'] .dbx-wordmark--auto {
+    color: #ffffff;
+  }
+
+  html[data-theme='dark'] .dbx-wordmark--auto .dbx-wordmark-hole {
+    fill: #191b1d;
   }
 </style>

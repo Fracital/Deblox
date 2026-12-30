@@ -1,5 +1,5 @@
 ---
-// Standalone zero-vibeOS C11/WASM Roblox Studio 0.578/0.751 shell on https://roblox.int.eli.gift/studio.
+// Standalone zero-vibeOS C11/WASM Deblox Studio shell.
 // Driven by /studio-wasm/studio_decomp.wasm and /studio-wasm/studio_luau.wasm.
 // The legacy vibeOS Windows HLE runner lives at /studiowin.
 import '../lib/studio-ui-shell.css';
@@ -11,7 +11,7 @@ import '../lib/studio-ui-shell.css';
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#262629" />
     <link rel="icon" href="/icons/roblox/official/favicon.ico" sizes="any" />
-    <title>Roblox Studio</title>
+    <title>Deblox Studio</title>
     <script is:inline>
       (function () {
         function resolveTheme() {
@@ -135,7 +135,7 @@ import '../lib/studio-ui-shell.css';
   <body>
     <noscript>
       <div class="stl-noscript">
-        Roblox Studio requires JavaScript and WebAssembly enabled in your browser.
+        Deblox Studio requires JavaScript and WebAssembly enabled in your browser.
       </div>
     </noscript>
 
@@ -144,12 +144,12 @@ import '../lib/studio-ui-shell.css';
       role="status"
       aria-live="polite"
       aria-busy="true"
-      aria-label="Loading Roblox Studio"
+      aria-label="Loading Deblox Studio"
     >
       <div class="stl-topbar">
         <div class="stl-file-btn">FILE</div>
         <div class="stl-account-btn">
-          <span>Roblox</span>
+          <span>Deblox</span>
           <img class="st-caret-img" src="/studio-icons/dropdown_arrow_dark.png" alt="" width="10" height="10" />
         </div>
       </div>
@@ -163,7 +163,7 @@ import '../lib/studio-ui-shell.css';
         <img
           class="stl-banner-logo"
           src="/studio-loader/roblox_studio_letterfrom_logo.png"
-          alt="Roblox Studio"
+          alt="Deblox Studio"
           width="336"
           height="34"
         />
@@ -176,13 +176,13 @@ import '../lib/studio-ui-shell.css';
           width="82"
           height="24"
         />
-        <div class="stl-status-text" id="stl-status-text">Loading Roblox Studio...</div>
+        <div class="stl-status-text" id="stl-status-text">Loading Deblox Studio...</div>
         <button type="button" class="stl-retry-btn" id="studio-loader-retry" hidden>
           Retry
         </button>
       </div>
       <div class="stl-footer">
-        Roblox Studio Version 0.578.0.5780566 https://roblox.int.eli.gift
+        Deblox Studio Version 0.578.0.5780566
       </div>
     </div>
 
@@ -252,7 +252,7 @@ import '../lib/studio-ui-shell.css';
           loaderEl.setAttribute('role', 'alert');
           loaderEl.setAttribute('aria-busy', 'false');
           if (loaderStatusEl) {
-            loaderStatusEl.textContent = `Failed to load Roblox Studio: ${msg}`;
+            loaderStatusEl.textContent = `Failed to load Deblox Studio: ${msg}`;
             loaderStatusEl.classList.add('is-error');
           }
           if (loaderRetryEl) loaderRetryEl.hidden = false;
@@ -335,7 +335,7 @@ import '../lib/studio-ui-shell.css';
           if (!loaderEl || loaderEl.hasAttribute('hidden') || loaderEl.classList.contains('is-hidden')) return;
           if (bootStatus.state !== 'booting') return;
           if (loaderStatusEl && !loaderStatusEl.classList.contains('is-error')) {
-            loaderStatusEl.textContent = 'Still loading Roblox Studio...';
+            loaderStatusEl.textContent = 'Still loading Deblox Studio...';
           }
           if (loaderRetryEl) loaderRetryEl.hidden = false;
         }, 20000);
@@ -355,7 +355,7 @@ import '../lib/studio-ui-shell.css';
           loaderObserver.disconnect();
           return;
         }
-        if (loaderStatusEl && /^Failed to load Roblox Studio:/i.test(loaderStatusEl.textContent || '')) {
+        if (loaderStatusEl && /^Failed to load (?:Deblox|Roblox) Studio:/i.test(loaderStatusEl.textContent || '')) {
           clearSlowBootTimer();
           bootStatus.state = 'error';
           loaderEl.setAttribute('role', 'alert');
