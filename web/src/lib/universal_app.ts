@@ -632,10 +632,10 @@ export function mountUniversalAppShell(options: UniversalAppShellOptions): Unive
     }
     const pills: ReadonlyArray<{ id: string; label: string }> = [
       { id: 'top_playing', label: 'Top Playing Now' },
-      { id: 'top_rated', label: 'Top Rated' },
-      { id: 'classic_2006_2010', label: 'Classic 2006–2010' },
-      { id: 'classic_2011_2014', label: 'Classic 2011–2014' },
+      { id: 'recommended', label: 'Top Trending' },
+      { id: 'top_rated', label: 'Fun with Friends' },
       { id: 'up_and_coming', label: 'Up-and-Coming' },
+      { id: 'continue', label: 'Top Revisited' },
     ];
     const games = filterBySearch(getOmniSortGames(omniData, activeChartTopic)).slice(0, 18);
     panelBodyEl.innerHTML = `

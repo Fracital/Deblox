@@ -1,5 +1,7 @@
 import { AccountApi, ApiError, apiFetch } from './api';
 import type { AccountSession } from './api';
+import { getDebloxConfig } from './deblox-config';
+import { handleServerlessRobloxApi } from './roblox-serverless-api';
 
 export type GuestGender = 'classic' | 'boy' | 'girl';
 
@@ -174,10 +176,19 @@ export async function fetchAccountMe(force = false): Promise<GuestState> {
 
   inflightMe = (async () => {
     try {
-      const res = await fetch('/roblox/account/me', {
-        credentials: 'include',
-        headers: { Accept: 'application/json' },
-      });
+      let res: Response | null = null;
+      if (getDebloxConfig().mode === 'serverless') {
+        res = await handleServerlessRobloxApi('/roblox/account/me', {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+        });
+      }
+      if (!res) {
+        res = await fetch('/roblox/account/me', {
+          credentials: 'include',
+          headers: { Accept: 'application/json' },
+        });
+      }
       if (res.status === 401) {
         return setGuestState({
           loaded: true,

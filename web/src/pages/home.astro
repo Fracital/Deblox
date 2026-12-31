@@ -571,52 +571,6 @@ import Shell from '../layouts/Shell.astro';
         .trim();
     }
 
-    const VERIFIED_PLAYABLE_KEYS = new Set([
-      'base wars',
-      'baseplate',
-      'building with friends',
-      'catalog heaven',
-      'chaos canyon',
-      'copper factory tycoon',
-      'crossroads',
-      'destruction derby',
-      'destruction derby original xml',
-      'doomspire brickbattle',
-      'flood escape',
-      'glass houses',
-      'happy home in robloxia',
-      'haunted mansion',
-      'hide and seek',
-      'hide and seek lance7',
-      'lumber tycoon',
-      'natural disaster survival',
-      'paintball classic',
-      'pinball wizards',
-      'pirate army hq',
-      'prison life',
-      'rocket arena',
-      'rocket fight advanced',
-      'roblox city',
-      'speed run 4',
-      'survive the disasters',
-      'sword fights on the heights iv',
-      'work at a pizza place',
-    ]);
-
-    function isPlayableCard(card: ExpCardData): boolean {
-      const pk = normalizePlaceKey(card.placeFile || '');
-      const tk = normalizePlaceKey(card.title || '');
-      if (pk !== '' && pk !== 'baseplate') {
-        if (livePlaceKeys.size > 0 && livePlaceKeys.has(pk)) return true;
-        if (VERIFIED_PLAYABLE_KEYS.has(pk)) return true;
-      }
-      if (tk !== '') {
-        if (livePlaceKeys.size > 0 && livePlaceKeys.has(tk)) return true;
-        if (VERIFIED_PLAYABLE_KEYS.has(tk)) return true;
-      }
-      return false;
-    }
-
     function absorbLivePlaces(places: Array<string | RccPlaceEntry>): void {
       for (const p of places) {
         if (typeof p === 'string') {

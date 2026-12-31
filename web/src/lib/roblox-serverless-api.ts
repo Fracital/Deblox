@@ -844,6 +844,12 @@ export async function handleServerlessRobloxApi(
     if (pathname === '/roblox/market/trade-offers/inbound/count') {
       return jsonResponse({ count: 0 });
     }
+    if (pathname === '/roblox/tix/balance') {
+      return jsonResponse({ balance: 0, balanceUnits: 0 });
+    }
+    if (pathname === '/roblox/tix/daily/status') {
+      return jsonResponse({ claimedToday: false, streak: 0 });
+    }
 
     // Account / Session & Guest mode
     if (pathname === '/roblox/account/guest') {
